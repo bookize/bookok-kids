@@ -8,9 +8,6 @@ import type { NextConfig } from "next";
  */
 const isCapacitorBuild = process.env.BUILD_TARGET === 'capacitor';
 
-const SUPABASE_URL =
-  process.env.NEXT_SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "https://tffvsyarxfujmvbqlutr.supabase.co";
-
 
 
 // ──────────────────────────────────────────────
@@ -18,6 +15,12 @@ const SUPABASE_URL =
 // ──────────────────────────────────────────────
 const baseConfig: NextConfig = {
   trailingSlash: true,
+  env: {
+    NEXT_PUBLIC_KAKAO_MAP_APP_KEY:
+      process.env.NEXT_PUBLIC_KAKAO_MAP_APP_KEY ||
+      process.env.KAKAO_MAP_APP_KEY ||
+      "",
+  },
   typescript: {
     ignoreBuildErrors: false,
   },
@@ -40,6 +43,18 @@ const baseConfig: NextConfig = {
 const nextConfig: NextConfig = {
   ...baseConfig,
   ...(isCapacitorBuild ? { output: 'export' } : {}),
+  ...(!isCapacitorBuild && process.env.API_PROXY_TARGET
+    ? {
+        async rewrites() {
+          return [
+            {
+              source: '/api/:path*',
+              destination: `${process.env.API_PROXY_TARGET}/api/:path*`,
+            },
+          ];
+        },
+      }
+    : {}),
 };
 
 export default nextConfig;

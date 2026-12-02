@@ -1,11 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import Image from "next/image";
 import { Capacitor } from "@capacitor/core";
 import { SplashScreen as NativeSplashScreen } from "@capacitor/splash-screen";
 
 export default function SplashScreen() {
+    const pathname = usePathname();
+    const isAdultConciergeRoute = Boolean(pathname?.startsWith("/recommend"));
     // SSR and initial client hydration must match, so default to true.
     const [isVisible, setIsVisible] = useState(true);
     const [opacity, setOpacity] = useState(1);
@@ -18,6 +21,13 @@ export default function SplashScreen() {
     }, []);
 
     useEffect(() => {
+        if (isAdultConciergeRoute) {
+            const timer = setTimeout(() => {
+                setIsVisible(false);
+            }, 0);
+            return () => clearTimeout(timer);
+        }
+
         let isSplashShown = false;
         try {
             if (typeof window !== 'undefined') {
@@ -59,9 +69,9 @@ export default function SplashScreen() {
             clearTimeout(fadeTimer);
             clearTimeout(removeTimer);
         };
-    }, []); // Only run once on mount to avoid dependency loop and state updates during updates
+    }, [isAdultConciergeRoute]); // Only run once on mount to avoid dependency loop and state updates during updates
 
-    if (!isVisible) return null;
+    if (isAdultConciergeRoute || !isVisible) return null;
 
     // 흰 배경 위에 캐릭터(배경을 투명하게 분리한 이미지) → 입체감 있는 로고 락업(마크+북콕) → 슬로건 → 로딩 점.
     // 크기는 디자인 폭 1284px 기준 vw 비율이며 큰 화면에서는 상한을 둔다.

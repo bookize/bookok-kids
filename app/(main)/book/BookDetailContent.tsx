@@ -4,9 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { supabase, supabaseUrl, supabaseAnonKey } from "@shared/lib/supabase";
 import { Book, Review, Child, MainMenu } from "@shared/types";
-import { Star, ChevronLeft, Bookmark, BookOpen, Check, Building, MapPin, ExternalLink, Copy } from "lucide-react";
-import Header from "@shared/ui/Header";
-import Sidebar from "@shared/ui/Sidebar";
+import { Star, ChevronLeft, Bookmark, BookOpen, Check, Building, MapPin, ExternalLink } from "lucide-react";
+import Header from "@widgets/layout/Header";
+import Sidebar from "@widgets/layout/Sidebar";
 import { useAuth } from "@features/auth/AuthContext";
 import { useLoginModal } from "@features/auth/LoginModalContext";
 import ChildSelectionModal from "@features/children/ChildSelectionModal";
@@ -18,7 +18,7 @@ import Yes24PurchaseButton from "@features/books/Yes24PurchaseButton";
 import Yes24Attribution from "@features/books/Yes24Attribution";
 import { summarizeLoanState } from "@features/books/libraryStatus";
 import { toast } from "sonner";
-import { apiUrl, safeFetch } from "@shared/lib/api";
+import { safeFetch } from "@shared/lib/api";
 import { getOptimizedImageUrl } from "@shared/lib/image-utils";
 import { Haptics, ImpactStyle } from "@capacitor/haptics";
 import { Capacitor } from "@capacitor/core";
@@ -33,7 +33,6 @@ export default function BookDetailContent() {
     const [book, setBook] = useState<Book | null>(null);
     const [reviews, setReviews] = useState<Review[]>([]);
     const [loading, setLoading] = useState(true);
-    const [isApiBook, setIsApiBook] = useState(false);
 
     // Auth & Sidebar state
     const { user, children, userProfile, activeChild: contextActiveChild, selectChild } = useAuth();
@@ -109,7 +108,6 @@ export default function BookDetailContent() {
 
                         if (!cancelled) {
                             setBook(formattedBook);
-                            setIsApiBook(true);
                             setLoading(false);
                         }
                         success = true;
@@ -126,7 +124,6 @@ export default function BookDetailContent() {
                     if (sbBookByIsbn && !isbnError) {
                         if (!cancelled) {
                             setBook(sbBookByIsbn);
-                            setIsApiBook(false);
                             setLoading(false);
                         }
                         success = true;
@@ -137,7 +134,6 @@ export default function BookDetailContent() {
                         if (sbBookById && !idError) {
                             if (!cancelled) {
                                 setBook(sbBookById);
-                                setIsApiBook(false);
                                 setLoading(false);
                             }
                             success = true;
@@ -163,6 +159,7 @@ export default function BookDetailContent() {
         } else if (!user) {
             setUserChildren([]);
         }
+        return () => { cancelled = true; };
     }, [bookId, user]);
 
     // Check interaction status (Read/Scrap)
@@ -265,7 +262,7 @@ export default function BookDetailContent() {
                         return;
                     }
                 }
-            } catch (e) {
+            } catch {
                 // Ignore cache read error
             }
 
@@ -300,7 +297,7 @@ export default function BookDetailContent() {
                 setLibraryStatus(statusResults);
                 try {
                     sessionStorage.setItem(cacheKey, JSON.stringify(statusResults));
-                } catch (e) {
+                } catch {
                     // Ignore cache write error
                 }
             } catch (err) {

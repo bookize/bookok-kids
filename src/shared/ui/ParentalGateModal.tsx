@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
-import { ShieldCheck, X, KeyRound, Calculator } from "lucide-react";
+import { useState, useEffect } from "react";
+import { X, KeyRound, Calculator } from "lucide-react";
 
 interface ParentalGateModalProps {
     isOpen: boolean;

@@ -27,7 +27,7 @@ const corsHeaders = {
 const YES24_BASE_URL = "https://apis.yes24.com/v1";
 const SET_PATTERN = /전집|세트|\bset\b|전\s*\d+\s*권|\d+\s*권\s*(?:세트|전집)|\d+\s*[~\-]\s*\d+\s*권/i;
 // 전집/세트와 학습서(문제집·워크북 등)는 처방 도서에서 제외한다
-const WORKBOOK_PATTERN = /문제집|워크북|학습지|교재|기출|해설집|독해력?s*(?:훈련|평가|테스트)|받아쓰기|연습장|쓰기s*노트|한자s*급수/;
+const WORKBOOK_PATTERN = /문제집|워크북|학습지|교재|기출(?:문제)?|해설집|단원평가|전과|자습서|백점|우공비|만점왕|초등\s*\d-\d|독해력?\s*(?:훈련|평가|테스트)|받아쓰기|연습장|쓰기\s*노트|한자\s*급수/;
 const isStoryOrKnowledgeBook = (raw: any) => {
   const text = `${raw.title || ""} ${raw.goodsSortNm || ""}`;
   return !SET_PATTERN.test(text) && !WORKBOOK_PATTERN.test(text);
@@ -83,7 +83,7 @@ const PRESCRIPTION_MAP: Record<string, {
       lower: ["초등 저학년 탐정 추리 동화", "초등 창작동화 마음"],
       upper: ["초등 고학년 추리 동화", "초등 문학 성장 소설"],
     },
-    reasonTemplate: (name, gradeLabel) =>
+    reasonTemplate: (name) =>
       `등장인물의 숨겨진 속마음과 사건의 원인을 깊이 있게 추론하도록 돕는 ${name} 맞춤 도서입니다.`,
     coachingTip: "이야기 중간에 책을 잠시 덮고 '만약 네가 주인공이라면 지금 어떤 기분이었을까? 다음에 어떻게 할까?'라고 질문해 주세요.",
   },
@@ -93,7 +93,7 @@ const PRESCRIPTION_MAP: Record<string, {
       lower: ["초등 저학년 철학 동화", "초등 생각 키우기 동화"],
       upper: ["초등 고학년 어린이 철학 토론", "초등 사회 비판적 사고"],
     },
-    reasonTemplate: (name, gradeLabel) =>
+    reasonTemplate: (name) =>
       `글쓴이의 주장을 스스로 판단하고 자신만의 논리적인 생각을 세우도록 돕는 ${name} 맞춤 도서입니다.`,
     coachingTip: "책을 다 읽은 뒤 '작가의 생각에 찬성하니, 아니면 다른 생각이 있니? 왜 그렇게 생각했어?'라고 아이의 근거를 물어봐 주세요.",
   },
@@ -239,170 +239,13 @@ function sanitizeName(name: unknown): string {
   return cleaned || "우리 아이";
 }
 
-const MIN_CRITIC_SCORE = 80;
-
-/** LLM 생성 문항의 구조·근거 검증: 영역별 1문항, 보기 4개(중복 없음), 정답 범위, evidence 원문 일치 */
-function normalizeAndValidateQuestions(raw: any[], passageContent: string, criticScore: number) {
-  if (!Array.isArray(raw) || raw.length !== 4) return null;
-  const compact = (s: string) => s.replace(/\s+/g, "");
-  const content = compact(passageContent);
-  const seenAreas = new Set<string>();
-  const result = [];
-  for (const q of raw) {
-    if (!QUESTION_AREAS.includes(q?.area) || seenAreas.has(q.area)) return null;
-    seenAreas.add(q.area);
-    if (typeof q.question !== "string" || !q.question.trim()) return null;
-    if (!Array.isArray(q.options) || q.options.length !== 4) return null;
-    const options = q.options.map((o: unknown) => String(o ?? "").trim());
-    if (options.some((o: string) => !o) || new Set(options).size !== 4) return null;
-    const answer = Number(q.correct_answer);
-    if (!Number.isInteger(answer) || answer < 0 || answer > 3) return null;
-    if (typeof q.evidence !== "string" || !q.evidence.trim() || !content.includes(compact(q.evidence))) return null;
-    if (typeof q.explanation !== "string" || !q.explanation.trim()) return null;
-    result.push({
-      area: q.area as typeof QUESTION_AREAS[number],
-      question: q.question.trim(),
-      options,
-      correct_answer: answer,
-      evidence: q.evidence.trim(),
-      explanation: q.explanation.trim(),
-      critic_score: criticScore,
-    });
-  }
-  return result;
-}
-
-/**
- * LangChain Pipeline Step 2 & 3:
- * Question Generator Chain (Structured JSON Schema) + Self-Correction Critic Agent
- */
-async function generateAndVerifyQuestionsWithLLM(
-  passage: any,
-  openAiKey: string
-): Promise<Array<{
-  area: "vocabulary" | "factual" | "inferential" | "critical";
-  question: string;
-  options: string[];
-  correct_answer: number;
-  evidence: string;
-  explanation: string;
-  critic_score: number;
-}> | null> {
-  try {
-    const gradeLabel = GRADE_WPM_NORMS[passage.grade_level]?.label || `초등 ${passage.grade_level}학년`;
-
-    // 1. Question Generator Chain with Structured Output
-    const genRes = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${openAiKey}`,
-      },
-      body: JSON.stringify({
-        model: "gpt-4o-mini",
-        temperature: 0.4,
-        response_format: {
-          type: "json_schema",
-          json_schema: {
-            name: "literacy_question_set",
-            strict: true,
-            schema: {
-              type: "object",
-              properties: {
-                questions: {
-                  type: "array",
-                  items: {
-                    type: "object",
-                    properties: {
-                      area: { type: "string", enum: ["vocabulary", "factual", "inferential", "critical"] },
-                      question: { type: "string" },
-                      options: { type: "array", items: { type: "string" } },
-                      correct_answer: { type: "integer" },
-                      evidence: { type: "string" },
-                      explanation: { type: "string" },
-                    },
-                    required: ["area", "question", "options", "correct_answer", "evidence", "explanation"],
-                    additionalProperties: false,
-                  },
-                },
-              },
-              required: ["questions"],
-              additionalProperties: false,
-            },
-          },
-        },
-        messages: [
-          {
-            role: "system",
-            content: `당신은 대한민국 교육부 초등 국어 교육과정 및 국립국어원 한국어기초사전 기반의 문해력 평가 출제 위원입니다.
-제공된 지문을 읽고 대상 연령(${gradeLabel})에 맞는 4대 영역(vocabulary, factual, inferential, critical) 4지선다 문항을 정확히 1개씩 총 4문항 출제하세요.
-[엄격 출제 규칙]
-1. 정답 고유성: 4개 보기 중 정답은 오직 1개여야 하며, 오답 보기는 매력적이되 명확히 오답이어야 합니다.
-2. 지문 기반성(Grounding): evidence 필드에는 반드시 지문 본문에 그대로 등장하는 문장(원문 일치)을 기재하세요.
-3. 학년 어휘 적합성: ${gradeLabel} 수준을 벗어나는 한자어나 성인 용어를 사용하지 마세요.`,
-          },
-          {
-            role: "user",
-            content: `[지문 제목]: ${passage.title}\n[대상 학년]: ${gradeLabel}\n[지문 본문]:\n${passage.content}`,
-          },
-        ],
-      }),
-      signal: AbortSignal.timeout(8000),
-    });
-
-    if (!genRes.ok) return null;
-    const genData = await genRes.json();
-    const parsedGen = JSON.parse(genData.choices?.[0]?.message?.content || "{}");
-    if (!normalizeAndValidateQuestions(parsedGen.questions, passage.content, 0)) return null;
-
-    // 2. Self-Correction & Critic Agent Verification
-    const criticRes = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${openAiKey}`,
-      },
-      body: JSON.stringify({
-        model: "gpt-4o-mini",
-        temperature: 0.2,
-        response_format: { type: "json_object" },
-        messages: [
-          {
-            role: "system",
-            content: `당신은 문해력 문항 품질 검수 에이전트(Critic Agent)입니다.
-생성된 4개 문항에 대해 다음 3가지를 검수하고 수정본 JSON을 반환하세요:
-1. 정답 고유성: 4개 보기 중 정답이 유일한가?
-2. 지문 기반성: 지문을 읽어야만 풀 수 있고, evidence가 실제 지문 내 문장인가?
-3. 학년 어휘 적합성: ${gradeLabel} 수준에 적합한가?
-응답 형식: { "critic_score": 0~100, "questions": [검수 및 보완이 완료된 4개 문항 배열] }`,
-          },
-          {
-            role: "user",
-            content: `[지문 본문]:\n${passage.content}\n\n[생성된 문항]:\n${JSON.stringify(parsedGen.questions)}`,
-          },
-        ],
-      }),
-      signal: AbortSignal.timeout(7000),
-    });
-
-    // Critic 검수를 통과하지 못한 문항은 저장·출제하지 않는다 (미검수 문항에 임의 점수 부여 금지)
-    if (!criticRes.ok) return null;
-    const criticData = await criticRes.json();
-    const parsedCritic = JSON.parse(criticData.choices?.[0]?.message?.content || "{}");
-    const criticScore = Number(parsedCritic.critic_score);
-    if (!Number.isFinite(criticScore) || criticScore < MIN_CRITIC_SCORE) return null;
-    return normalizeAndValidateQuestions(parsedCritic.questions, passage.content, Math.round(criticScore));
-  } catch (e) {
-    console.warn("LLM question generation/critic fallback:", e);
-    return null;
-  }
-}
-
-/** YES24 도서 검색으로 보완 영역 관련 도서 3권 인출 (키워드별 검색은 병렬 실행) */
+/** YES24 도서 검색으로 보완 영역 관련 도서 3권 인출 (키워드별 검색은 병렬 실행, 기독서 제외) */
 async function fetchPrescribedBooks(
   weakestArea: string,
   gradeLevel: number,
-  childName: string
+  childName: string,
+  excludedIsbns: Set<string> = new Set(),
+  excludedTitles: Set<string> = new Set()
 ): Promise<{ books: any[]; keywords: string[] }> {
   const gradeBucket = gradeLevel === 0 ? "toddler" : gradeLevel <= 2 ? "lower" : "upper";
   const gradeLabel = GRADE_WPM_NORMS[gradeLevel]?.label || `초등 ${gradeLevel}학년`;
@@ -420,7 +263,7 @@ async function fetchPrescribedBooks(
   const perQuery = await Promise.all(
     searchQueries.map(async (query) => {
       try {
-        const url = `${YES24_BASE_URL}/goods/itemList?query=${encodeURIComponent(query)}&page=1&pageSize=12&category=BOOK&detail=Y`;
+        const url = `${YES24_BASE_URL}/goods/itemList?query=${encodeURIComponent(query)}&page=1&pageSize=20&category=BOOK&detail=Y`;
         const res = await fetch(url, {
           headers: { "X-Api-Key": apiKey, "Accept": "application/json" },
           signal: AbortSignal.timeout(3500),
@@ -440,13 +283,16 @@ async function fetchPrescribedBooks(
   for (const { raw, query } of perQuery.flat()) {
     if (books.length >= 3) break;
     const isbn = raw.isbn13 || raw.isbn10 || String(raw.itemId || "");
-    if (!isbn || !raw.cover || seenIsbn.has(isbn)) continue;
+    if (!isbn || !raw.cover || seenIsbn.has(isbn) || excludedIsbns.has(isbn)) continue;
+    const cleanTitle = raw.title?.split(" - ")?.[0]?.trim() || raw.title || "추천 도서";
+    const normalizedTitle = cleanTitle.replace(/\s+/g, "");
+    if (normalizedTitle && excludedTitles.has(normalizedTitle)) continue;
     seenIsbn.add(isbn);
     books.push({
       id: isbn,
       bookid: isbn,
       isbn13: isbn,
-      title: raw.title?.split(" - ")?.[0]?.trim() || raw.title || "추천 도서",
+      title: cleanTitle,
       author: cleanAuthor(raw.author),
       publisher: raw.publisher || "",
       imgsrc: raw.cover,
@@ -509,8 +355,6 @@ serve(async (req) => {
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
     const openAiKey = Deno.env.get("OPENAI_API_KEY") || Deno.env.get("openai_api_key") || "";
-    // 사람 검수 없는 런타임 문항 생성은 기본 비활성 (명시적으로 켠 경우에만)
-    const allowRuntimeGeneration = Deno.env.get("LITERACY_ALLOW_RUNTIME_GENERATION") === "true";
 
     supabase = createClient(supabaseUrl, supabaseServiceKey);
     const body = req.method === "POST" ? await req.json().catch(() => ({})) : {};
@@ -591,44 +435,12 @@ serve(async (req) => {
         .select(QUESTION_COLUMNS)
         .eq("passage_id", selectedPassage.id)
         .eq("is_verified", true);
-      let finalQuestions: any[] = existingQuestions || [];
+      const finalQuestions: any[] = existingQuestions || [];
 
       // 낱말 퀴즈를 풀 수 있다고 알린 클라이언트에게만 연다. 구버전 앱은 낱말 문항을 풀 수 없어 어휘 점수가 0이 되므로 기존 방식을 쓴다.
       const clientSupportsWords = body.wordQuiz === true;
       const wordPool = clientSupportsWords ? await loadWordPool(supabase, selectedPassage.grade_level) : [];
       const wordMode = wordPool.length > 0;
-
-      if (!coversAllAreas(finalQuestions, wordMode) && allowRuntimeGeneration && openAiKey) {
-        const generated = await generateAndVerifyQuestionsWithLLM(selectedPassage, openAiKey);
-        if (generated && generated.length === 4) {
-          const toInsert = generated.map((q) => ({
-            passage_id: selectedPassage.id,
-            area: q.area,
-            question: q.question,
-            options: q.options,
-            correct_answer: q.correct_answer,
-            evidence: q.evidence,
-            explanation: q.explanation,
-            critic_score: q.critic_score,
-            is_verified: true,
-          }));
-          const { data: inserted, error: insertErr } = await supabase
-            .from("literacy_questions")
-            .insert(toInsert)
-            .select(QUESTION_COLUMNS);
-          if (!insertErr && inserted) {
-            finalQuestions = inserted;
-          } else {
-            // 동시 요청이 먼저 저장했다면 (passage_id, area) 유니크 충돌 → 저장된 문항 재조회
-            const { data: refetched } = await supabase
-              .from("literacy_questions")
-              .select(QUESTION_COLUMNS)
-              .eq("passage_id", selectedPassage.id)
-              .eq("is_verified", true);
-            finalQuestions = refetched || [];
-          }
-        }
-      }
 
       // 영역이 빠진 채로 진단을 시작하면 측정하지 않은 영역이 점수처럼 보이므로 시작하지 않는다
       if (!coversAllAreas(finalQuestions, wordMode)) {
@@ -870,8 +682,27 @@ serve(async (req) => {
         }
       })();
 
+      const excludedIsbns = new Set<string>();
+      const excludedTitles = new Set<string>();
+      const readBooksPromise = (async () => {
+        if (ownedChildId === null) return;
+        const { data: readRows } = await supabase
+          .from("read_books")
+          .select("book_id, observation_data, books(bookid, title)")
+          .eq("child_id", ownedChildId);
+        for (const r of readRows || []) {
+          const b = Array.isArray(r.books) ? r.books[0] : r.books;
+          if (b?.bookid) excludedIsbns.add(String(b.bookid).trim());
+          if (r.book_id) excludedIsbns.add(String(r.book_id).trim());
+          const rawTitle = b?.title || r.observation_data?.book_title || r.observation_data?.title;
+          if (rawTitle) excludedTitles.add(String(rawTitle).split(" - ")[0].replace(/\s+/g, "").trim());
+        }
+      })();
+
       const [{ books: prescribedBooks, keywords: prescribedKeywords }, llmSummary] = await Promise.all([
-        fetchPrescribedBooks(weakestArea, passage.grade_level, childName),
+        readBooksPromise.then(() =>
+          fetchPrescribedBooks(weakestArea, passage.grade_level, childName, excludedIsbns, excludedTitles)
+        ),
         llmSummaryPromise,
       ]);
       if (llmSummary) aiDiagnosisSummary = llmSummary;
@@ -923,6 +754,31 @@ serve(async (req) => {
           saveStatus = "failed";
           console.warn("Failed to insert literacy_assessment:", saveErr);
         }
+      }
+
+      // 5. 문항 응답 로그 기록 (정답률·변별도 분석용, 로그인/게스트 무관)
+      const itemLogs = gradedAnswers
+        .filter((g) => typeof g.question_id === "string" && g.question_id.length > 0)
+        .map((g) => ({
+          session_nonce: session.nonce,
+          assessment_id: savedAssessmentId,
+          question_id: g.question_id,
+          passage_id: g.question_type ? null : passage.id,
+          grade_level: passage.grade_level,
+          area: g.area,
+          question_type: g.question_type || "passage",
+          selected: g.selected,
+          correct_answer: g.correct_answer,
+          is_correct: g.is_correct,
+          unsure: g.unsure,
+          time_spent_sec: g.time_spent_sec,
+          total_score: totalScore,
+        }));
+      if (itemLogs.length > 0) {
+        const { error: logErr } = await supabase
+          .from("literacy_item_responses")
+          .upsert(itemLogs, { onConflict: "session_nonce,question_id" });
+        if (logErr) console.warn("Failed to log literacy_item_responses:", logErr.message);
       }
 
       return json({

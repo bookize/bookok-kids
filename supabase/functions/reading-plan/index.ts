@@ -219,8 +219,9 @@ ${safeMissingGenres.join(", ") || "정보 없음"}
     );
 
   } catch (error: any) {
+    console.error("Reading plan error:", error);
     return new Response(
-      JSON.stringify({ success: false, error: error.message }),
+      JSON.stringify({ success: false, error: "독서 계획을 생성하는 중 일시적인 오류가 발생했습니다." }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

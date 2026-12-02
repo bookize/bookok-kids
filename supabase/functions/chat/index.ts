@@ -238,8 +238,9 @@ ${booksContext}
     );
 
   } catch (error: any) {
+    console.error("Chat function error:", error);
     return new Response(
-      JSON.stringify({ error: error.message }),
+      JSON.stringify({ error: "일시적인 AI 응답 오류가 발생했습니다. 잠시 후 다시 시도해주세요." }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

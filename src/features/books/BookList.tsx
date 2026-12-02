@@ -1,6 +1,6 @@
 import { Book } from "@shared/types";
 import OptimizedImage from "@shared/ui/OptimizedImage";
-import { Printer, XCircle, RefreshCw, ShoppingBag } from "lucide-react";
+import { ShoppingBag } from "lucide-react";
 
 interface BookListProps {
     books: Book[];

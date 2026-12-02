@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
-import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Check, X } from "lucide-react";
+import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Check } from "lucide-react";
 
 interface KoreanDatePickerProps {
     value: string; // YYYY-MM-DD format

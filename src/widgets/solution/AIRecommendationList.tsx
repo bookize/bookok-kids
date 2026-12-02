@@ -5,7 +5,7 @@ import { Book } from "@shared/types";
 import { toBook } from "@shared/lib/book-mapper";
 import BookGrid from "@features/books/BookGrid";
 import { Sparkles, TrendingUp, AlertCircle, BarChart3 } from "lucide-react";
-import { supabase, supabaseUrl, supabaseAnonKey } from "@shared/lib/supabase";
+import { supabaseUrl, supabaseAnonKey } from "@shared/lib/supabase";
 import { safeFetch } from "@shared/lib/api";
 
 interface AIRecommendationListProps {
@@ -80,18 +80,34 @@ export default function AIRecommendationList({ keywords, readBooks = [] }: AIRec
     };
 
     useEffect(() => {
+        let isMounted = true;
+        const readBookIds = new Set(
+            readBooks.flatMap((b) => [b.id, b.bookid].filter((v): v is string => !!v).map((v) => v.trim()))
+        );
+        const readTitles = new Set(
+            readBooks.map((b) => (b.title || "").split(" - ")[0].replace(/\s+/g, "").trim()).filter(Boolean)
+        );
+        const filterUnread = (books: Book[]) =>
+            books.filter((b) => {
+                const keys = [b.id, b.bookid].filter((v): v is string => !!v).map((v) => v.trim());
+                if (keys.some((k) => readBookIds.has(k))) return false;
+                const normTitle = (b.title || "").split(" - ")[0].replace(/\s+/g, "").trim();
+                return !normTitle || !readTitles.has(normTitle);
+            });
+
         const fetchBooks = async () => {
             setLoading(true);
 
             try {
                 // 1. 장르 분석
                 const distribution = analyzeGenreDistribution(readBooks);
+                if (!isMounted) return;
                 setGenreDistribution(distribution);
 
                 const missing = findMissingGenres(distribution);
                 setMissingGenres(missing);
 
-                // 2. 선호 장르 기반 추천 (기존 키워드 + 선호 장르)
+                // 2. 선호 장르 기반 추천 (기존 키워드 + 선호 장르, 읽은 책 제외)
                 const query = keywords.slice(0, 2).join(' ');
                 const preferredResponse = await safeFetch(`${supabaseUrl}/functions/v1/recommendations`, {
                     method: 'POST',
@@ -99,7 +115,7 @@ export default function AIRecommendationList({ keywords, readBooks = [] }: AIRec
                         'Content-Type': 'application/json',
                         'apikey': supabaseAnonKey
                     },
-                    body: JSON.stringify({ query: query, categoryId: '1108', sort: 'SalesPoint' })
+                    body: JSON.stringify({ query: query, categoryId: '1108', sort: 'SalesPoint', maxResults: 16 })
                 });
                 let preferredData = null;
                 let preferredError = null;
@@ -109,14 +125,15 @@ export default function AIRecommendationList({ keywords, readBooks = [] }: AIRec
                     preferredData = await preferredResponse.json();
                 }
 
+                if (!isMounted) return;
                 if (!preferredError && preferredData) {
                     if (preferredData.item) {
-                        const mapped: Book[] = preferredData.item.map(toBook);
+                        const mapped: Book[] = filterUnread(preferredData.item.map(toBook));
                         setPreferredBooks(mapped);
                     }
                 }
 
-                // 3. 부족한 장르 기반 균형 추천
+                // 3. 부족한 장르 기반 균형 추천 (읽은 책 제외)
                 if (missing.length > 0) {
                     const balancedBooksResult: Book[] = [];
 
@@ -131,7 +148,7 @@ export default function AIRecommendationList({ keywords, readBooks = [] }: AIRec
                                 'Content-Type': 'application/json',
                                 'apikey': supabaseAnonKey
                             },
-                            body: JSON.stringify({ query: config.keywords[0], categoryId: config.categoryId, sort: 'SalesPoint', maxResults: 4 })
+                            body: JSON.stringify({ query: config.keywords[0], categoryId: config.categoryId, sort: 'SalesPoint', maxResults: 8 })
                         });
                         let balancedData = null;
                         let balancedError = null;
@@ -141,9 +158,10 @@ export default function AIRecommendationList({ keywords, readBooks = [] }: AIRec
                             balancedData = await balancedResponse.json();
                         }
 
+                        if (!isMounted) return;
                         if (!balancedError && balancedData) {
                             if (balancedData.item) {
-                                const mapped: Book[] = balancedData.item.slice(0, 2).map(toBook);
+                                const mapped: Book[] = filterUnread(balancedData.item.map(toBook)).slice(0, 2);
                                 balancedBooksResult.push(...mapped);
                             }
                         }
@@ -154,13 +172,16 @@ export default function AIRecommendationList({ keywords, readBooks = [] }: AIRec
             } catch (err) {
                 console.error(err);
             } finally {
-                setLoading(false);
+                if (isMounted) setLoading(false);
             }
         };
 
         if (keywords.length > 0) {
             fetchBooks();
         }
+        return () => {
+            isMounted = false;
+        };
     }, [keywords, readBooks]);
 
     if (!loading && preferredBooks.length === 0 && balancedBooks.length === 0) return null;

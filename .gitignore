@@ -144,3 +144,4 @@ yarn-error.log*
 # Marketing automation (credentials / generated files)
 /marketing_auto/
 /Microsoft/
+.env*.local

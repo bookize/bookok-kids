@@ -7,13 +7,14 @@ import {
     Smartphone, Calendar, RefreshCw, BarChart3, 
     PieChart as PieIcon, Activity, Sparkles, 
     BookOpen, MessageSquare, Bot, Home, Search, 
-    User, ArrowUpRight, CheckCircle2, Laptop
+    User, Laptop
 } from "lucide-react";
-import { 
-    ResponsiveContainer, AreaChart, Area, 
-    XAxis, YAxis, Tooltip, CartesianGrid, 
-    BarChart, Bar, PieChart, Pie, Cell, Legend 
+import {
+    ResponsiveContainer, AreaChart, Area,
+    XAxis, YAxis, Tooltip, CartesianGrid,
+    BarChart, Bar, PieChart, Pie, Cell
 } from "recharts";
+import LiteracyItemAnalyticsWidget from "./LiteracyItemAnalyticsWidget";
 
 type TimeRange = 'today' | '7d' | '30d' | 'all';
 
@@ -737,6 +738,9 @@ export default function AdminStatistics() {
                     )}
                 </div>
             </div>
+
+            {/* Section 4: 문해력 문항 품질 및 변별도 분석 */}
+            <LiteracyItemAnalyticsWidget />
         </div>
     );
 }

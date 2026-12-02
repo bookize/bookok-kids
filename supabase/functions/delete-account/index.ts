@@ -123,7 +123,7 @@ serve(async (req) => {
   } catch (error: any) {
     console.error("Delete account error:", error);
     return new Response(
-      JSON.stringify({ error: error.message }),
+      JSON.stringify({ error: "계정 삭제 처리 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요." }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

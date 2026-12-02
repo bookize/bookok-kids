@@ -2,13 +2,13 @@
 
 import { useEffect, useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import Header from "@shared/ui/Header";
-import Sidebar from "@shared/ui/Sidebar";
-import { apiUrl, safeFetch } from "@shared/lib/api";
+import Header from "@widgets/layout/Header";
+import Sidebar from "@widgets/layout/Sidebar";
+import { safeFetch } from "@shared/lib/api";
 import { useAuth } from "@features/auth/AuthContext";
 import { supabase, supabaseUrl, supabaseAnonKey } from "@shared/lib/supabase";
 import { Child, Book, MainMenu, LiteracyAssessment } from "@shared/types";
-import { toBook, type BookApiItem } from "@shared/lib/book-mapper";
+import { toBook } from "@shared/lib/book-mapper";
 import BookRating from "@shared/ui/BookRating";
 import { Sparkles, BrainCircuit, ChevronRight } from "lucide-react";
 import Image from "next/image";
@@ -171,14 +171,13 @@ export function SolutionPageContent() {
     const [readingKingLevelText, setReadingKingLevelText] = useState("독서 초보 Lv.1");
     const [preferredGenres, setPreferredGenres] = useState<Array<{ label: string, pct: string, pctNum: number, dot: string, color: string }>>([]);
     const [monthlyVolumes, setMonthlyVolumes] = useState<{ label: string; count: number; y: number; height: number }[]>([]);
-    const [maxVolumeVal, setMaxVolumeVal] = useState(1);
     
     // AI Coach recommendation states
     const [aiCoachCategory, setAiCoachCategory] = useState("자연 · 과학");
     const [aiCoachMent, setAiCoachMent] = useState("다양한 자연 현상과 과학에 흥미를 가질 만한 책을 함께 읽어보세요!");
     const [selectedCoachCategory, setSelectedCoachCategory] = useState<string | null>(null);
 
-    const { user, children, userProfile, isInitialized, loading: authLoading, activeChild: contextActiveChild, selectChild } = useAuth();
+    const { user, children, userProfile, isInitialized, activeChild: contextActiveChild, selectChild } = useAuth();
     const activeChild = contextActiveChild || (children.length > 0 ? children[0] : null);
     const setActiveChild = (child: Child | null) => selectChild(child);
 
@@ -525,7 +524,6 @@ export function SolutionPageContent() {
             });
 
             const maxCount = Math.max(...monthsData.map(m => m.count), 1);
-            setMaxVolumeVal(maxCount);
 
             const calculatedVolumes = monthsData.map((m) => {
                 const height = (m.count / maxCount) * 70;
@@ -559,14 +557,12 @@ export function SolutionPageContent() {
         }
     }, [selectedCoachCategory]);
 
-    const [chartData, setChartData] = useState<{ subject: string; A: number; fullMark: number; }[]>([]);
     const [aiKeywords, setAiKeywords] = useState<string[]>([]);
 
     const getReadingAnalysis = async (observations?: Record<string, string>) => {
         if (userReadBooks.length === 0) return;
         setReadingAnalysisLoading(true);
         setReadingAnalysisResult('');
-        setChartData([]);
         setAiKeywords([]);
 
         try {
@@ -590,7 +586,7 @@ export function SolutionPageContent() {
                     const details = await response.json();
                     if (!details) return book;
                     return { ...book, description: details.description, toc: details.toc };
-                } catch (e) {
+                } catch {
                     console.error("Failed to fetch details for", book.title);
                     return book;
                 }
@@ -737,7 +733,6 @@ export function SolutionPageContent() {
             }
 
             setReadingAnalysisResult(resultData.summary);
-            if (resultData.scores) setChartData(resultData.scores);
             if (resultData.recommendationKeywords) setAiKeywords(resultData.recommendationKeywords);
 
         } catch (error) {
@@ -839,7 +834,6 @@ export function SolutionPageContent() {
                                     getReadingAnalysis={getReadingAnalysis}
                                     loading={readingAnalysisLoading}
                                     result={readingAnalysisResult}
-                                    chartData={chartData}
                                     keywords={aiKeywords}
                                 />
                             </div>
@@ -1209,7 +1203,6 @@ export function SolutionPageContent() {
                                     getReadingAnalysis={getReadingAnalysis}
                                     loading={readingAnalysisLoading}
                                     result={readingAnalysisResult}
-                                    chartData={chartData}
                                     keywords={aiKeywords}
                                 />
                             </div>

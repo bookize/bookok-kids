@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Header from "@shared/ui/Header";
+import Header from "@widgets/layout/Header";
 import { useAuth } from "@features/auth/AuthContext";
 import { supabase, supabaseUrl, supabaseAnonKey } from "@shared/lib/supabase";
 import { Child, MainMenu, ReadBook, BookScrap } from "@shared/types";
-import { User, Plus, X, BookOpen, Bookmark, BarChart2, ChevronRight, BookMarked, Star, AlertTriangle, Edit2, Check, MapPin, Building, Trash2, ShieldCheck, Lock, ExternalLink } from "lucide-react";
+import { User, Plus, X, BookOpen, Bookmark, BarChart2, ChevronRight, BookMarked, Star, AlertTriangle, Edit2, Check, MapPin, Building, Trash2, ShieldCheck, Lock } from "lucide-react";
 import { REGIONS, SUB_REGIONS } from "@shared/lib/regions";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -22,7 +22,7 @@ import { Capacitor } from "@capacitor/core";
 
 export default function MyPage() {
     const [activeMenu, setActiveMenu] = useState<MainMenu>('rec');
-    const [activeSubMenu, setActiveSubMenu] = useState('');
+    const [, setActiveSubMenu] = useState('');
     const { user, userProfile, signOut, loading: authLoading, isInitialized, refreshChildren, children, refreshProfile, activeChild: contextActiveChild, selectChild } = useAuth();
 
     const [isEditingNickname, setIsEditingNickname] = useState(false);
@@ -397,7 +397,7 @@ export default function MyPage() {
         const toastId = toast.loading("계정 삭제 중...");
 
         try {
-            const { data, error } = await supabase.functions.invoke('delete-account', {
+            const { error } = await supabase.functions.invoke('delete-account', {
                 method: 'DELETE'
             });
 

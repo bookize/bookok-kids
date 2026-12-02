@@ -1,17 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Header from "@shared/ui/Header";
-import Sidebar from "@shared/ui/Sidebar";
+import Header from "@widgets/layout/Header";
+import Sidebar from "@widgets/layout/Sidebar";
 import { useAuth } from "@features/auth/AuthContext";
 import { supabase } from "@shared/lib/supabase";
 import { Child, Post, MainMenu } from "@shared/types";
-import { Edit3, MessageSquare, Heart, Eye, Menu, Megaphone, ChevronLeft } from "lucide-react";
+import { Edit3, MessageSquare, Heart, Eye, ChevronLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
 import SkeletonLoader from "@shared/ui/SkeletonLoader";
-import MobileDrawer from "@shared/ui/MobileDrawer";
 import { toast } from "sonner";
-import ChildSafetyBanner from "@shared/ui/ChildSafetyBanner";
 
 const getRelativeTime = (dateStr: string) => {
     const now = new Date();
@@ -35,7 +33,6 @@ export default function CommunityPage() {
     const [posts, setPosts] = useState<Post[]>([]);
     const [searchQuery, setSearchQuery] = useState("");
     const [loading, setLoading] = useState(true);
-    const [isDrawerOpen, setIsDrawerOpen] = useState(false);
     const [showEulaModal, setShowEulaModal] = useState(false);
 
     const router = useRouter();
@@ -144,7 +141,6 @@ export default function CommunityPage() {
         setPosts([]);
         setPage(0);
         setHasMore(true);
-        setIsDrawerOpen(false);
 
         fetchPosts(activeSubMenu, 0, true, () => cancelled);
 

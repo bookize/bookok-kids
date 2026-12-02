@@ -1,4 +1,4 @@
-import MobileBottomNav from "@shared/ui/MobileBottomNav";
+import MobileBottomNav from "@widgets/layout/MobileBottomNav";
 import AIChatbot from "@widgets/chatbot/AIChatbot";
 import Footer from "@shared/ui/Footer";
 import DesktopLandingGate from "@widgets/landing/DesktopLandingGate";

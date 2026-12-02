@@ -15,7 +15,6 @@ export default function ReadingCategoryChart({ books }: ReadingCategoryChartProp
     // Calculate category distribution
     const data = useMemo(() => {
         const categoryCounts: { [key: string]: number } = {};
-        let total = 0;
 
         books.forEach(book => {
             // Simplify category names (e.g., "Children's > Science" -> "Science")
@@ -26,7 +25,6 @@ export default function ReadingCategoryChart({ books }: ReadingCategoryChartProp
             const cat = book.category ? book.category.split('>').pop()?.trim() || '기타' : '기타';
 
             categoryCounts[cat] = (categoryCounts[cat] || 0) + 1;
-            total++;
         });
 
         // Convert to array and sort by countdesc

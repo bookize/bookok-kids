@@ -30,13 +30,19 @@ export default function HeroSection() {
                         가장 적합한 도서를 추천하고 독서 관리까지 도와줍니다.
                     </p>
 
-                    <div className="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start pt-4 animate-in fade-in slide-in-from-bottom-8 duration-700 delay-300">
+                    <div className="flex flex-col sm:flex-row gap-3 justify-center lg:justify-start pt-4 animate-in fade-in slide-in-from-bottom-8 duration-700 delay-300">
                         <button
                             onClick={() => router.push('/chat')}
-                            className="px-8 py-4 bg-gray-900 text-white rounded-full font-bold text-lg hover:bg-gray-800 transition-all hover:scale-105 shadow-lg hover:shadow-xl flex items-center justify-center gap-2 group"
+                            className="px-7 py-4 bg-gray-900 text-white rounded-full font-bold text-base sm:text-lg hover:bg-gray-800 transition-all hover:scale-105 shadow-lg hover:shadow-xl flex items-center justify-center gap-2 group cursor-pointer"
                         >
                             지금 추천받기
                             <ArrowRight size={20} className="group-hover:translate-x-1 transition-transform" />
+                        </button>
+                        <button
+                            onClick={() => router.push('/solution?tab=literacy')}
+                            className="px-7 py-4 bg-[#16A34A] text-white rounded-full font-bold text-base sm:text-lg hover:bg-green-700 transition-all hover:scale-105 shadow-lg shadow-[#16A34A]/25 flex items-center justify-center gap-2 cursor-pointer"
+                        >
+                            1분 문해력 진단하기
                         </button>
                     </div>
                 </div>

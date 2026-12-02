@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Image from "next/image";
-import { X, ArrowLeft, Sparkles, User, Calendar, Heart, ShieldCheck } from "lucide-react";
+import { X, ArrowLeft, Sparkles, User, Calendar, ShieldCheck } from "lucide-react";
 import { supabase } from "@shared/lib/supabase";
 import { useAuth } from "@features/auth/AuthContext";
 import { Child } from "@shared/types";

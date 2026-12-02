@@ -226,7 +226,6 @@ export default function AuthPage() {
             }
 
             // 2. Also verify the user ID matches (via auth.users metadata or email pattern)
-            const email = convertToEmail(userId);
             const { data: userData, error: userError } = await supabase
                 .from('profiles')
                 .select('id')

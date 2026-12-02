@@ -38,7 +38,6 @@ export default function LibraryDetailModal({
     onClose,
     bookTitle,
     bookAuthor,
-    bookIsbn,
     status
 }: LibraryDetailModalProps) {
     const [copied, setCopied] = useState(false);
@@ -78,7 +77,7 @@ export default function LibraryDetailModal({
             return seoulUrl;
         }
 
-        let rawHomepage = status.homepage?.trim() || '';
+        const rawHomepage = status.homepage?.trim() || '';
         const name = status.libName || '';
 
         const apiUrl = toSafeHttpUrl(rawHomepage);

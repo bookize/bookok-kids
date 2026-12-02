@@ -8,7 +8,7 @@ import { useLoginModal } from "@features/auth/LoginModalContext";
 import { renderSafeMarkdown } from "@shared/lib/renderSafeMarkdown";
 import { Haptics, ImpactStyle } from "@capacitor/haptics";
 import { Capacitor } from "@capacitor/core";
-import { supabase, supabaseUrl, supabaseAnonKey } from "@shared/lib/supabase";
+import { supabaseUrl, supabaseAnonKey } from "@shared/lib/supabase";
 import { safeFetch } from "@shared/lib/api";
 
 interface Message {
@@ -18,7 +18,7 @@ interface Message {
 }
 
 export default function AIChatbot() {
-    const { user, activeChild } = useAuth();
+    const { user } = useAuth();
     const { openLoginModal } = useLoginModal();
     const { isChatOpen, closeChat, toggleChat } = useChatbot();
     const [messages, setMessages] = useState<Message[]>([]);

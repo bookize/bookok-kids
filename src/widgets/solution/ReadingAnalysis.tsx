@@ -1,4 +1,4 @@
-import { Sparkles, Bot, CheckCircle2, ShieldCheck, BookOpen, ChevronDown, ChevronUp, Share2 } from "lucide-react";
+import { Sparkles, ShieldCheck, BookOpen, ChevronDown, ChevronUp, Share2 } from "lucide-react";
 import { Book, Child } from "@shared/types";
 import ReadingCategoryChart from "@widgets/solution/ReadingCategoryChart";
 import AIRecommendationList from "@widgets/solution/AIRecommendationList";
@@ -18,7 +18,6 @@ interface ReadingAnalysisProps {
     getReadingAnalysis: (observations?: Record<string, string>) => void;
     loading: boolean;
     result: string;
-    chartData: { subject: string; A: number; fullMark: number; }[];
     keywords?: string[];
 }
 
@@ -28,7 +27,6 @@ export default function ReadingAnalysis({
     getReadingAnalysis,
     loading,
     result,
-    chartData,
     keywords = []
 }: ReadingAnalysisProps) {
     const { user } = useAuth();

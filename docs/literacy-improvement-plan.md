@@ -65,7 +65,7 @@
 1. `supabase db push` — `20261022120000_literacy_integrity.sql` 적용 (새 Edge Function은 이 테이블/함수가 있어야 제출이 동작)
 2. `supabase functions deploy literacy-test`
 3. 앱 빌드 전 `npx cap sync` (새 플러그인 `@capacitor/share`, `@capacitor/filesystem` 반영)
-4. (선택) 런타임 문항 생성이 필요하면 `LITERACY_ALLOW_RUNTIME_GENERATION=true` — 기본은 꺼짐
+4. (참고) 런타임 LLM 문항 생성 폴백은 제거되었으며, Google 시트/DB에 사전 검수 완료(`is_verified=true`)된 문항만 출제됩니다.
 
 ## 검증 현황
 - 통과: `npm run typecheck`, `npm run build:web`, `npm test`(채점 10건), 변경 파일 eslint

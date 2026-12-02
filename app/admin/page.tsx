@@ -3,14 +3,12 @@
 import { useAuth } from "@features/auth/AuthContext";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import Header from "@shared/ui/Header";
-import { useLoginModal } from "@features/auth/LoginModalContext";
 import { 
     Shield, Users, BookOpen, BarChart3, 
     MessageSquare, Megaphone, Trash2, CheckCircle, 
     XCircle, Plus, Layout, ExternalLink, Calendar, 
-    Lock, LogIn, PieChart, TrendingUp, Search,
-    ChevronDown, ChevronUp, AlertTriangle, RefreshCw
+    Lock, LogIn, TrendingUp, Search,
+    ChevronDown, ChevronUp, AlertTriangle
 } from "lucide-react";
 import { supabase } from "@shared/lib/supabase";
 import { Post, Comment, Popup, Profile, Report, Book } from "@shared/types";
@@ -34,7 +32,6 @@ interface ReportWithProfile extends Omit<Report, 'profiles'> {
 
 export default function AdminPage() {
     const { user, userProfile, loading, isInitialized, signOut } = useAuth();
-    const { openLoginModal } = useLoginModal();
     const router = useRouter();
     const [activeTab, setActiveTab] = useState<AdminTab>('dashboard');
     
@@ -561,7 +558,7 @@ export default function AdminPage() {
                             try {
                                 await signOut();
                                 window.location.href = '/admin/login';
-                            } catch (e) {
+                            } catch {
                                 window.location.href = '/';
                             }
                         }}

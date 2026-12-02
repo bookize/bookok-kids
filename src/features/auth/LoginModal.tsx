@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { X, BookMarked, Mail, Lock, Shield, ArrowLeft, Eye, EyeOff } from "lucide-react";
+import { X, Mail, Lock, ArrowLeft, Eye, EyeOff } from "lucide-react";
 import { supabase, supabaseUrl } from "@shared/lib/supabase";
 import { toast } from "sonner";
 import { useNativeBridge } from "@shared/lib/native-bridge";
@@ -46,9 +46,9 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
     const [showPassword, setShowPassword] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const [keepLoggedIn, setKeepLoggedIn] = useState(true);
-    const [tapCount, setTapCount] = useState(0);
+    const [, setTapCount] = useState(0);
     const { vibrate } = useNativeBridge();
-    const { syncUser, openOnboardingModal, children } = useAuth();
+    const { syncUser } = useAuth();
     const router = useRouter();
 
     useEffect(() => {
@@ -192,7 +192,6 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
 
                     const idToken = (res.result as any)?.idToken || (res.result as any)?.token;
                     const rawNonce = (res.result as any)?.nonce || (res.result as any)?.rawNonce;
-                    const accessToken = (res.result as any)?.accessToken;
                     console.log('[Google Login] Native sign in success, hasToken:', !!idToken, 'hasNonce:', !!rawNonce);
 
                     if (idToken) {

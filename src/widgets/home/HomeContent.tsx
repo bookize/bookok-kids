@@ -2,19 +2,19 @@
 
 import { useState, useEffect, useMemo, Suspense } from "react";
 import { Child, MainMenu } from "@shared/types";
-import Header from "@shared/ui/Header";
+import Header from "@widgets/layout/Header";
 import { useAuth } from "@features/auth/AuthContext";
 import { useLoginModal } from "@features/auth/LoginModalContext";
 import { useRouter, useSearchParams } from "next/navigation";
 import HeroSection from "@widgets/hero/HeroSection";
 import RecommendationSection from "@features/books/RecommendationSection";
-import { ChevronLeft, ChevronRight, Bell, Search, SlidersHorizontal, BookOpen, X, Check, Award, Plus, Sparkles, Heart } from "lucide-react";
+import { ChevronLeft, ChevronRight, Bell, Search, SlidersHorizontal, X, Check, Award, Plus, Sparkles } from "lucide-react";
 import MainPopup from "@shared/ui/MainPopup";
 import Image from "next/image";
 import OptimizedImage from "@shared/ui/OptimizedImage";
 import { toast } from "sonner";
 import { supabase, supabaseUrl, supabaseAnonKey } from "@shared/lib/supabase";
-import { apiUrl, safeFetch } from "@shared/lib/api";
+import { safeFetch } from "@shared/lib/api";
 import ChildOnboardingModal from "@features/children/ChildOnboardingModal";
 import { toBook, type BookApiItem } from "@shared/lib/book-mapper";
 import type { Book } from "@shared/types";
@@ -74,7 +74,7 @@ function HomeContentInner() {
     const sectionParam = searchParams?.get('section');
     const onboardingParam = searchParams?.get('onboarding');
 
-    const handleSearch = (page?: number) => {
+    const handleSearch = () => {
         if (searchQuery.trim()) {
             router.push(`/search?q=${encodeURIComponent(searchQuery)}`);
         }
@@ -387,7 +387,6 @@ function HomeContentInner() {
             .catch(e => console.error("Interest picks fetch error:", e))
             .finally(() => { if (!cancelled) setCustomLoading(false); });
         return () => { cancelled = true; };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [interestKey, activeChild?.age, activeChild?.type]);
 
     const customDisplayBooks = useMemo(
@@ -488,7 +487,7 @@ function HomeContentInner() {
                     setActiveSubMenu={setActiveSubMenu}
                     searchQuery={searchQuery}
                     setSearchQuery={setSearchQuery}
-                    handleSearch={() => handleSearch(1)}
+                    handleSearch={handleSearch}
                     activeSubMenu={activeSubMenu}
                 />
 

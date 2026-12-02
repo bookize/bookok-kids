@@ -5,18 +5,11 @@ import Image from "next/image";
 import Link from "next/link";
 import Yes24Attribution from "@features/books/Yes24Attribution";
 import { useLoginModal } from "@features/auth/LoginModalContext";
+import QuickLiteracyTrialWidget from "@widgets/solution/QuickLiteracyTrialWidget";
 import { 
-  Sparkles, 
-  BookOpen, 
-  LineChart, 
-  MessageSquare, 
   Check, 
   CheckCircle2, 
   ArrowRight, 
-  Star,
-  Award,
-  ChevronRight,
-  TrendingUp,
   BrainCircuit,
   MessageCircle,
   Library
@@ -208,6 +201,9 @@ export default function LandingPage() {
           </div>
         </div>
       </section>
+
+      {/* ------------------ 1-Minute Quick Literacy Trial ------------------ */}
+      <QuickLiteracyTrialWidget />
 
       {/* ------------------ Core Value Proposition (Intro) ------------------ */}
       <section id="features" className="py-20 sm:py-28 bg-gray-50/50 border-y border-gray-100">

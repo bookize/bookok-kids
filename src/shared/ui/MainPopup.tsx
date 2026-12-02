@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@shared/lib/supabase";
 import { Popup } from "@shared/types";
-import { X, ExternalLink, ChevronRight } from "lucide-react";
+import { X, ChevronRight } from "lucide-react";
 
 export default function MainPopup() {
     const [activePopup, setActivePopup] = useState<Popup | null>(null);

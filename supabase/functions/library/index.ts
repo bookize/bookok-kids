@@ -6,6 +6,24 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
 };
 
+// Rate limiting in-memory bucket (10분 윈도우)
+const RATE_WINDOW_MS = 10 * 60 * 1000;
+const localBuckets = new Map<string, number[]>();
+
+function checkRateLimit(key: string, limit: number): boolean {
+  const now = Date.now();
+  const recent = (localBuckets.get(key) || []).filter((t) => now - t < RATE_WINDOW_MS);
+  if (recent.length >= limit) return true;
+  recent.push(now);
+  localBuckets.set(key, recent);
+  if (localBuckets.size > 2000) {
+    for (const [k, v] of localBuckets) {
+      if (v.every((t) => now - t >= RATE_WINDOW_MS)) localBuckets.delete(k);
+    }
+  }
+  return false;
+}
+
 serve(async (req) => {
   // CORS Preflight
   if (req.method === "OPTIONS") {
@@ -13,6 +31,13 @@ serve(async (req) => {
   }
 
   try {
+    const clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("cf-connecting-ip") || "anonymous";
+    if (checkRateLimit(`ip:${clientIp}`, 60)) {
+      return new Response(
+        JSON.stringify({ error: "요청이 너무 많습니다. 잠시 후 다시 시도해주세요." }),
+        { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
     let apiType = "";
     let isbn = "";
     let libCodesStr = "";
@@ -28,7 +53,7 @@ serve(async (req) => {
         libCodesStr = body.libCodes || "";
         region = body.region || "";
         dtl_region = body.dtl_region || "";
-      } catch (e) {
+      } catch {
         // Ignore
       }
     }
@@ -57,7 +82,7 @@ serve(async (req) => {
         const res = await fetch(url, { signal: controller.signal });
         clearTimeout(id);
         return res;
-      } catch (err) {
+      } catch {
         clearTimeout(id);
         return null;
       }
@@ -99,12 +124,12 @@ serve(async (req) => {
             hasBook: result.hasBook || "N",
             loanAvailable: result.loanAvailable || "N",
           };
-        } catch (err: any) {
+        } catch {
           return {
             libCode,
             hasBook: "N",
             loanAvailable: "N",
-            error: err?.message || "fetch_failed",
+            error: "fetch_failed",
           };
         }
       });
@@ -143,8 +168,9 @@ serve(async (req) => {
     }
 
   } catch (error: any) {
+    console.error("Library function error:", error);
     return new Response(
-      JSON.stringify({ error: error.message }),
+      JSON.stringify({ error: "도서관 정보를 불러오는 중 일시적인 오류가 발생했습니다." }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

@@ -1,0 +1,14 @@
+# Local / Native / Marketing artifacts not needed for Vercel web build
+.next
+out
+android
+ios
+marketing_auto
+assets
+.claude
+.agents
+.git
+node_modules
+*.log
+*.mp4
+tsconfig.tsbuildinfo

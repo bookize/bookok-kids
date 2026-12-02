@@ -1,68 +1,764 @@
 [
-  {"grade_level": 0, "question_type": "cloze", "question": "강아지는 '멍멍' 짖고, 고양이는 '___' 울어요.", "correct": "야옹", "wrong": ["꿀꿀", "음메", "꼬끼오"], "explanation": "고양이는 '야옹' 하고 울어요. 꿀꿀은 돼지, 음메는 소, 꼬끼오는 닭 소리예요.", "status": "pending"},
-  {"grade_level": 0, "question_type": "cloze", "question": "비가 올 때는 우산을 ___.", "correct": "써요", "wrong": ["먹어요", "신어요", "입어요"], "explanation": "우산은 '써요'라고 말해요. 먹거나 신거나 입는 것이 아니에요.", "status": "pending"},
-  {"grade_level": 0, "question_type": "antonym", "question": "'크다'의 반대말은 무엇일까요?", "correct": "작다", "wrong": ["많다", "길다", "높다"], "explanation": "'크다'와 반대로 몸집이나 크기가 적은 것은 '작다'예요.", "status": "pending"},
-  {"grade_level": 0, "question_type": "antonym", "question": "'낮'의 반대말은 무엇일까요?", "correct": "밤", "wrong": ["아침", "점심", "저녁"], "explanation": "해가 떠 있는 낮과 달이 뜨는 밤은 서로 반대예요.", "status": "pending"},
-  {"grade_level": 0, "question_type": "synonym", "question": "'기뻐요'와 비슷한 말은 무엇일까요?", "correct": "즐거워요", "wrong": ["슬퍼요", "무서워요", "배고파요"], "explanation": "'기뻐요'와 '즐거워요'는 마음이 좋을 때 쓰는 비슷한 말이에요.", "status": "pending"},
-  {"grade_level": 0, "question_type": "odd_one_out", "question": "나머지와 다른 하나는 무엇일까요?\n사과 / 바나나 / 포도 / 자동차", "correct": "자동차", "wrong": ["사과", "바나나", "포도"], "explanation": "사과, 바나나, 포도는 먹는 과일이에요. 자동차는 탈것이에요.", "status": "pending"},
-  {"grade_level": 0, "question_type": "meaning", "question": "'깡충깡충'은 어떤 모습일까요?", "correct": "토끼가 가볍게 뛰는 모습", "wrong": ["거북이가 느리게 걷는 모습", "물고기가 헤엄치는 모습", "새가 노래하는 모습"], "explanation": "'깡충깡충'은 짧은 다리로 가볍게 뛰는 모습을 흉내 낸 말이에요.", "status": "pending"},
-  {"grade_level": 0, "question_type": "meaning", "question": "'살금살금'은 어떻게 걷는 모습일까요?", "correct": "소리 나지 않게 조심조심 걷는 모습", "wrong": ["쿵쿵 크게 걷는 모습", "빙글빙글 돌며 걷는 모습", "휙휙 빠르게 달리는 모습"], "explanation": "'살금살금'은 남이 모르게 아주 조심스럽게 움직이는 모습이에요.", "status": "pending"},
+  {
+    "grade_level": 0,
+    "question_type": "cloze",
+    "question": "강아지는 '멍멍' 짖고, 고양이는 '___' 울어요.",
+    "correct": "야옹",
+    "wrong": ["꿀꿀", "음메", "꼬끼오"],
+    "explanation": "고양이는 '야옹' 하고 울어요. 꿀꿀은 돼지, 음메는 소, 꼬끼오는 닭 소리예요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 0,
+    "question_type": "cloze",
+    "question": "비가 올 때는 우산을 ___.",
+    "correct": "써요",
+    "wrong": ["먹어요", "신어요", "입어요"],
+    "explanation": "우산은 '써요'라고 말해요. 먹거나 신거나 입는 것이 아니에요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 0,
+    "question_type": "antonym",
+    "question": "'크다'의 반대말은 무엇일까요?",
+    "correct": "작다",
+    "wrong": ["많다", "길다", "높다"],
+    "explanation": "'크다'와 반대로 몸집이나 크기가 적은 것은 '작다'예요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 0,
+    "question_type": "antonym",
+    "question": "'낮'의 반대말은 무엇일까요?",
+    "correct": "밤",
+    "wrong": ["아침", "점심", "저녁"],
+    "explanation": "해가 떠 있는 낮과 달이 뜨는 밤은 서로 반대예요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 0,
+    "question_type": "synonym",
+    "question": "'기뻐요'와 비슷한 말은 무엇일까요?",
+    "correct": "즐거워요",
+    "wrong": ["슬퍼요", "무서워요", "배고파요"],
+    "explanation": "'기뻐요'와 '즐거워요'는 마음이 좋을 때 쓰는 비슷한 말이에요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 0,
+    "question_type": "synonym",
+    "question": "'예뻐요'와 비슷한 말은 무엇일까요?",
+    "correct": "고와요",
+    "wrong": ["미워요", "나빠요", "추워요"],
+    "explanation": "'예뻐요'와 '고와요'는 보기에 아름답고 좋을 때 쓰는 비슷한 말이에요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 0,
+    "question_type": "odd_one_out",
+    "question": "나머지와 다른 하나는 무엇일까요?\n사과 / 바나나 / 포도 / 자동차",
+    "correct": "자동차",
+    "wrong": ["사과", "바나나", "포도"],
+    "explanation": "사과, 바나나, 포도는 먹는 과일이에요. 자동차는 탈것이에요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 0,
+    "question_type": "odd_one_out",
+    "question": "나머지와 다른 하나는 무엇일까요?\n비행기 / 기차 / 버스 / 딸기",
+    "correct": "딸기",
+    "wrong": ["비행기", "기차", "버스"],
+    "explanation": "비행기, 기차, 버스는 탈것이에요. 딸기는 먹는 과일이에요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 0,
+    "question_type": "meaning",
+    "question": "'깡충깡충'은 어떤 모습일까요?",
+    "correct": "토끼가 가볍게 뛰는 모습",
+    "wrong": ["거북이가 느리게 걷는 모습", "물고기가 헤엄치는 모습", "새가 노래하는 모습"],
+    "explanation": "'깡충깡충'은 짧은 다리로 가볍게 뛰는 모습을 흉내 낸 말이에요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 0,
+    "question_type": "meaning",
+    "question": "'살금살금'은 어떻게 걷는 모습일까요?",
+    "correct": "소리 나지 않게 조심조심 걷는 모습",
+    "wrong": ["발을 쿵쿵 구르며 크게 걷는 모습", "제자리에서 빙글빙글 도는 모습", "바람처럼 휙휙 빠르게 달리는 모습"],
+    "explanation": "'살금살금'은 남이 모르게 아주 조심스럽게 움직이는 모습이에요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 0,
+    "question_type": "spelling",
+    "question": "그림 속 나풀나풀 나는 곤충을 바르게 쓴 낱말은 무엇일까요?",
+    "correct": "나비",
+    "wrong": ["라비", "다비", "바비"],
+    "explanation": "꽃 주위를 나풀나풀 날아다니는 곤충은 '나비'라고 써요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 0,
+    "question_type": "spelling",
+    "question": "빨갛고 둥근 과일을 바르게 쓴 낱말은 무엇일까요?",
+    "correct": "사과",
+    "wrong": ["샤과", "싸과", "서과"],
+    "explanation": "새콤달콤 빨간 과일은 '사과'라고 써요.",
+    "status": "approved"
+  },
 
-  {"grade_level": 1, "question_type": "cloze", "question": "봄이 되자 꽃이 ___ 피었어요.", "correct": "활짝", "wrong": ["깜깜", "따끈", "꾸벅"], "explanation": "꽃이 크게 벌어져 피는 모습은 '활짝'이라고 해요.", "status": "pending"},
-  {"grade_level": 1, "question_type": "cloze", "question": "아기가 새근새근 ___ 있어요.", "correct": "자고", "wrong": ["달리고", "노래하고", "던지고"], "explanation": "'새근새근'은 아기가 곤히 잠들었을 때 숨 쉬는 소리를 흉내 낸 말이에요.", "status": "pending"},
-  {"grade_level": 1, "question_type": "synonym", "question": "'기쁘다'와 뜻이 비슷한 낱말은 무엇일까요?", "correct": "즐겁다", "wrong": ["슬프다", "아프다", "춥다"], "explanation": "'기쁘다'와 '즐겁다'는 마음이 좋을 때 쓰는 비슷한 말이에요.", "status": "pending"},
-  {"grade_level": 1, "question_type": "antonym", "question": "'열다'의 반대말은 무엇일까요?", "correct": "닫다", "wrong": ["들다", "놓다", "밀다"], "explanation": "문을 '열다'의 반대는 '닫다'예요.", "status": "pending"},
-  {"grade_level": 1, "question_type": "antonym", "question": "'앞'의 반대말은 무엇일까요?", "correct": "뒤", "wrong": ["옆", "위", "아래"], "explanation": "앞쪽의 반대 방향은 뒤쪽이에요.", "status": "pending"},
-  {"grade_level": 1, "question_type": "spelling", "question": "바르게 쓴 낱말은 어느 것일까요?", "correct": "책상", "wrong": ["책쌍", "책샹", "챈상"], "explanation": "공부할 때 쓰는 가구는 '책상'이라고 써요.", "status": "pending"},
-  {"grade_level": 1, "question_type": "odd_one_out", "question": "나머지와 다른 하나는 무엇일까요?\n연필 / 지우개 / 공책 / 고양이", "correct": "고양이", "wrong": ["연필", "지우개", "공책"], "explanation": "연필, 지우개, 공책은 공부할 때 쓰는 물건이에요. 고양이는 동물이에요.", "status": "pending"},
-  {"grade_level": 1, "question_type": "meaning", "question": "'소곤소곤'은 어떻게 말하는 모습일까요?", "correct": "작은 목소리로 조용히 말하는 모습", "wrong": ["큰 소리로 외치는 모습", "화가 나서 따지는 모습", "노래하듯 높게 말하는 모습"], "explanation": "'소곤소곤'은 남이 듣지 못하게 작은 소리로 이야기하는 모습이에요.", "status": "pending"},
+  {
+    "grade_level": 1,
+    "question_type": "cloze",
+    "question": "봄이 되자 꽃이 ___ 피었어요.",
+    "correct": "활짝",
+    "wrong": ["깜깜", "따끈", "꾸벅"],
+    "explanation": "꽃이 크게 벌어져 피는 모습은 '활짝'이라고 해요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 1,
+    "question_type": "cloze",
+    "question": "아기가 새근새근 ___ 있어요.",
+    "correct": "자고",
+    "wrong": ["달리고", "노래하고", "던지고"],
+    "explanation": "'새근새근'은 아기가 곤히 잠들었을 때 숨 쉬는 소리를 흉내 낸 말이에요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 1,
+    "question_type": "synonym",
+    "question": "'기쁘다'와 뜻이 비슷한 낱말은 무엇일까요?",
+    "correct": "즐겁다",
+    "wrong": ["슬프다", "아프다", "춥다"],
+    "explanation": "'기쁘다'와 '즐겁다'는 마음이 좋을 때 쓰는 비슷한 말이에요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 1,
+    "question_type": "synonym",
+    "question": "'빠르다'와 뜻이 비슷한 낱말은 무엇일까요?",
+    "correct": "날래다",
+    "wrong": ["느리다", "무겁다", "게으르다"],
+    "explanation": "움직임이나 걸음이 재빠른 것을 '빠르다', '날래다'라고 해요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 1,
+    "question_type": "antonym",
+    "question": "'열다'의 반대말은 무엇일까요?",
+    "correct": "닫다",
+    "wrong": ["들다", "놓다", "밀다"],
+    "explanation": "문을 '열다'의 반대는 '닫다'예요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 1,
+    "question_type": "antonym",
+    "question": "'앞'의 반대말은 무엇일까요?",
+    "correct": "뒤",
+    "wrong": ["옆", "위", "아래"],
+    "explanation": "앞쪽의 반대 방향은 뒤쪽이에요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 1,
+    "question_type": "spelling",
+    "question": "바르게 쓴 낱말은 어느 것일까요?",
+    "correct": "책상",
+    "wrong": ["책쌍", "책샹", "챈상"],
+    "explanation": "공부할 때 쓰는 가구는 '책상'이라고 써요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 1,
+    "question_type": "spelling",
+    "question": "소리와 글자가 모두 바르게 짝지어진 낱말은 무엇일까요?",
+    "correct": "꽃밭",
+    "wrong": ["꼳받", "꽃받", "꼳밭"],
+    "explanation": "꽃이 피어 있는 밭은 받침을 살려 '꽃밭'이라고 써요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 1,
+    "question_type": "odd_one_out",
+    "question": "나머지와 다른 하나는 무엇일까요?\n연필 / 지우개 / 공책 / 고양이",
+    "correct": "고양이",
+    "wrong": ["연필", "지우개", "공책"],
+    "explanation": "연필, 지우개, 공책은 공부할 때 쓰는 물건이에요. 고양이는 동물이에요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 1,
+    "question_type": "odd_one_out",
+    "question": "나머지와 다른 하나는 무엇일까요?\n봄 / 여름 / 가을 / 의자",
+    "correct": "의자",
+    "wrong": ["봄", "여름", "가을"],
+    "explanation": "봄, 여름, 가을은 계절이에요. 의자는 방에서 앉을 때 쓰는 가구예요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 1,
+    "question_type": "meaning",
+    "question": "'소곤소곤'은 어떻게 말하는 모습일까요?",
+    "correct": "작은 목소리로 조용히 말하는 모습",
+    "wrong": ["큰 목소리로 힘차게 외치는 모습", "화를 내며 퉁명스럽게 따지는 모습", "노래를 부르듯 높고 길게 빼는 모습"],
+    "explanation": "'소곤소곤'은 남이 듣지 못하게 작은 소리로 이야기하는 모습이에요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 1,
+    "question_type": "meaning",
+    "question": "'반짝반짝'은 어떤 모습일까요?",
+    "correct": "작은 빛이 맑게 잇따라 빛나는 모습",
+    "wrong": ["물건이 물속 깊은 곳으로 가라앉는 모습", "어두운 방에서 조용하게 잠이 드는 모습", "나뭇잎이 바람에 흔들려 바스락거리는 모습"],
+    "explanation": "'반짝반짝'은 별이나 보석처럼 작은 빛이 자꾸 맑게 비치는 모습이에요.",
+    "status": "approved"
+  },
 
-  {"grade_level": 2, "question_type": "cloze", "question": "동생이 넘어져서 내가 얼른 손을 ___ 주었어요.", "correct": "내밀어", "wrong": ["쓸어", "깨물어", "감아"], "explanation": "넘어진 동생을 일으키려고 손을 앞으로 '내밀어' 주었어요.", "status": "pending"},
-  {"grade_level": 2, "question_type": "synonym", "question": "'튼튼하다'와 뜻이 비슷한 낱말은 무엇일까요?", "correct": "단단하다", "wrong": ["부드럽다", "연하다", "가볍다"], "explanation": "쉽게 부러지거나 망가지지 않는 것을 '튼튼하다', '단단하다'라고 해요.", "status": "pending"},
-  {"grade_level": 2, "question_type": "synonym", "question": "'조금'과 뜻이 비슷한 낱말은 무엇일까요?", "correct": "약간", "wrong": ["매우", "가득", "모두"], "explanation": "'조금'과 '약간'은 양이나 정도가 적다는 뜻의 비슷한 말이에요.", "status": "pending"},
-  {"grade_level": 2, "question_type": "antonym", "question": "'가볍다'의 반대말은 무엇일까요?", "correct": "무겁다", "wrong": ["얇다", "작다", "짧다"], "explanation": "무게가 적은 것은 '가볍다', 무게가 많은 것은 '무겁다'예요.", "status": "pending"},
-  {"grade_level": 2, "question_type": "antonym", "question": "'일찍'의 반대말은 무엇일까요?", "correct": "늦게", "wrong": ["빨리", "자주", "조금"], "explanation": "정해진 때보다 앞서는 것이 '일찍', 뒤지는 것이 '늦게'예요.", "status": "pending"},
-  {"grade_level": 2, "question_type": "spelling", "question": "바르게 쓴 문장은 어느 것일까요?", "correct": "오늘은 날씨가 맑아요.", "wrong": ["오늘은 날씨가 말가요.", "오늘은 날씨가 맑아여.", "오느른 날씨가 맑아요."], "explanation": "'맑다'는 받침 'ㄺ'을 살려 '맑아요'라고 써요.", "status": "pending"},
-  {"grade_level": 2, "question_type": "odd_one_out", "question": "나머지와 다른 하나는 무엇일까요?\n장미 / 튤립 / 민들레 / 참새", "correct": "참새", "wrong": ["장미", "튤립", "민들레"], "explanation": "장미, 튤립, 민들레는 꽃이에요. 참새는 새예요.", "status": "pending"},
-  {"grade_level": 2, "question_type": "meaning", "question": "'머뭇거리다'의 뜻으로 알맞은 것은 무엇일까요?", "correct": "망설이며 선뜻 행동하지 못하다", "wrong": ["정신없이 빠르게 달려가다", "손뼉을 치며 큰 소리로 웃다", "아무도 모르게 몰래 숨다"], "explanation": "'머뭇거리다'는 결정을 못 하고 이리저리 망설인다는 뜻이에요.", "status": "pending"},
+  {
+    "grade_level": 2,
+    "question_type": "cloze",
+    "question": "동생이 넘어져서 내가 얼른 손을 ___ 주었어요.",
+    "correct": "내밀어",
+    "wrong": ["쓸어", "깨물어", "감아"],
+    "explanation": "넘어진 동생을 일으키려고 손을 앞으로 '내밀어' 주었어요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 2,
+    "question_type": "cloze",
+    "question": "맛있는 간식을 동생과 사이좋게 나누어 ___.",
+    "correct": "먹었어요",
+    "wrong": ["숨겼어요", "버렸어요", "혼냈어요"],
+    "explanation": "간식을 사이좋게 '나누어 먹었어요'가 어울리는 표현이에요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 2,
+    "question_type": "synonym",
+    "question": "'튼튼하다'와 뜻이 비슷한 낱말은 무엇일까요?",
+    "correct": "단단하다",
+    "wrong": ["부드럽다", "연하다", "가볍다"],
+    "explanation": "쉽게 부러지거나 망가지지 않는 것을 '튼튼하다', '단단하다'라고 해요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 2,
+    "question_type": "synonym",
+    "question": "'조금'과 뜻이 비슷한 낱말은 무엇일까요?",
+    "correct": "약간",
+    "wrong": ["매우", "가득", "모두"],
+    "explanation": "'조금'과 '약간'은 양이나 정도가 적다는 뜻의 비슷한 말이에요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 2,
+    "question_type": "antonym",
+    "question": "'가볍다'의 반대말은 무엇일까요?",
+    "correct": "무겁다",
+    "wrong": ["얇다", "작다", "짧다"],
+    "explanation": "무게가 적은 것은 '가볍다', 무게가 많은 것은 '무겁다'예요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 2,
+    "question_type": "antonym",
+    "question": "'일찍'의 반대말은 무엇일까요?",
+    "correct": "늦게",
+    "wrong": ["빨리", "자주", "조금"],
+    "explanation": "정해진 때보다 앞서는 것이 '일찍', 뒤지는 것이 '늦게'예요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 2,
+    "question_type": "spelling",
+    "question": "바르게 쓴 문장은 어느 것일까요?",
+    "correct": "오늘은 날씨가 맑아요.",
+    "wrong": ["오늘은 날씨가 말가요.", "오늘은 날씨가 맑아여.", "오느른 날씨가 맑아요."],
+    "explanation": "'맑다'는 받침 'ㄺ'을 살려 '맑아요'라고 써요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 2,
+    "question_type": "spelling",
+    "question": "문장의 끝맺음이 바르게 적힌 것은 어느 것일까요?",
+    "correct": "문을 꼭 닫았습니다.",
+    "wrong": ["문을 꼭 닫았읍니다.", "문을 꼭 닫앗습니다.", "문을 꼭 다닸습니다."],
+    "explanation": "정중하게 끝맺을 때는 '-습니다'를 쓰므로 '닫았습니다'가 맞아요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 2,
+    "question_type": "odd_one_out",
+    "question": "나머지와 다른 하나는 무엇일까요?\n장미 / 튤립 / 민들레 / 참새",
+    "correct": "참새",
+    "wrong": ["장미", "튤립", "민들레"],
+    "explanation": "장미, 튤립, 민들레는 꽃이에요. 참새는 새예요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 2,
+    "question_type": "odd_one_out",
+    "question": "나머지와 다른 하나는 무엇일까요?\n숟가락 / 젓가락 / 포크 / 텔레비전",
+    "correct": "텔레비전",
+    "wrong": ["숟가락", "젓가락", "포크"],
+    "explanation": "숟가락, 젓가락, 포크는 음식을 먹을 때 쓰는 식기이고, 텔레비전은 가전제품이에요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 2,
+    "question_type": "meaning",
+    "question": "'머뭇거리다'의 뜻으로 알맞은 것은 무엇일까요?",
+    "correct": "결정을 망설이며 선뜻 행동하지 못하다",
+    "wrong": ["정신없이 앞만 보고 빠르게 달려가다", "손뼉을 힘차게 치며 큰 소리로 웃다", "아무도 모르게 구석으로 몰래 숨다"],
+    "explanation": "'머뭇거리다'는 결정을 못 하고 이리저리 망설인다는 뜻이에요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 2,
+    "question_type": "meaning",
+    "question": "'두리번거리다'의 뜻으로 알맞은 것은 무엇일까요?",
+    "correct": "눈을 크게 뜨고 이리저리 자꾸 둘러보다",
+    "wrong": ["입을 크게 벌리고 신나게 노래를 부르다", "손과 발을 크게 흔들며 빠르게 달려가다", "고개를 푹 숙이고 아무 소리도 내지 않다"],
+    "explanation": "'두리번거리다'는 주변을 찾거나 살피려고 눈을 이리저리 돌려 보는 행동이에요.",
+    "status": "approved"
+  },
 
-  {"grade_level": 3, "question_type": "cloze", "question": "끝까지 포기하지 않고 노력한 보람이 있어서 정말 ___ 마음이 들었다.", "correct": "뿌듯한", "wrong": ["억울한", "서운한", "쓸쓸한"], "explanation": "노력한 일이 잘되어 가슴이 가득 찬 느낌은 '뿌듯하다'고 해요.", "status": "pending"},
-  {"grade_level": 3, "question_type": "cloze", "question": "그는 약속 시간에 늦어서 ___ 뛰어갔다.", "correct": "허겁지겁", "wrong": ["느릿느릿", "조심조심", "가만가만"], "explanation": "'허겁지겁'은 몹시 서두르는 모양이에요. 늦었으니 서둘러 뛰어갔겠지요.", "status": "pending"},
-  {"grade_level": 3, "question_type": "synonym", "question": "'넉넉하다'와 뜻이 비슷한 낱말은 무엇일까요?", "correct": "풍족하다", "wrong": ["부족하다", "어렵다", "가난하다"], "explanation": "모자라지 않고 충분한 것을 '넉넉하다', '풍족하다'라고 해요.", "status": "pending"},
-  {"grade_level": 3, "question_type": "synonym", "question": "'조심하다'와 뜻이 비슷한 낱말은 무엇일까요?", "correct": "주의하다", "wrong": ["무시하다", "서두르다", "자랑하다"], "explanation": "실수하거나 다치지 않게 마음을 쓰는 것을 '조심하다', '주의하다'라고 해요.", "status": "pending"},
-  {"grade_level": 3, "question_type": "antonym", "question": "'찬성'의 반대말은 무엇일까요?", "correct": "반대", "wrong": ["동의", "승낙", "허락"], "explanation": "남의 의견에 같은 생각을 하는 것이 '찬성', 다른 생각을 하는 것이 '반대'예요.", "status": "pending"},
-  {"grade_level": 3, "question_type": "antonym", "question": "'증가'의 반대말은 무엇일까요?", "correct": "감소", "wrong": ["확대", "상승", "성장"], "explanation": "수나 양이 늘어나는 것이 '증가', 줄어드는 것이 '감소'예요.", "status": "pending"},
-  {"grade_level": 3, "question_type": "spelling", "question": "맞춤법이 바른 낱말은 어느 것일까요?", "correct": "설거지", "wrong": ["설겆이", "설거찌", "설걷이"], "explanation": "음식을 먹고 난 뒤 그릇을 씻는 일은 '설거지'라고 써요.", "status": "pending"},
-  {"grade_level": 3, "question_type": "odd_one_out", "question": "나머지와 다른 하나는 무엇일까요?\n기쁘다 / 즐겁다 / 반갑다 / 쓸쓸하다", "correct": "쓸쓸하다", "wrong": ["기쁘다", "즐겁다", "반갑다"], "explanation": "기쁘다, 즐겁다, 반갑다는 좋은 마음이고, 쓸쓸하다는 외롭고 허전한 마음이에요.", "status": "pending"},
-  {"grade_level": 3, "question_type": "meaning", "question": "'아랑곳하지 않다'는 무슨 뜻일까요?", "correct": "신경 쓰지 않다", "wrong": ["몹시 놀라다", "서둘러 떠나다", "크게 기뻐하다"], "explanation": "'아랑곳하지 않는다'는 남의 일이나 주변 상황에 관심을 두지 않는다는 뜻이에요.", "status": "pending"},
+  {
+    "grade_level": 3,
+    "question_type": "cloze",
+    "question": "끝까지 포기하지 않고 노력한 보람이 있어서 정말 ___ 마음이 들었다.",
+    "correct": "뿌듯한",
+    "wrong": ["억울한", "서운한", "쓸쓸한"],
+    "explanation": "노력한 일이 잘되어 가슴이 가득 찬 느낌은 '뿌듯하다'고 해요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 3,
+    "question_type": "cloze",
+    "question": "그는 약속 시간에 늦어서 ___ 뛰어갔다.",
+    "correct": "허겁지겁",
+    "wrong": ["느릿느릿", "조심조심", "가만가만"],
+    "explanation": "'허겁지겁'은 몹시 서두르는 모양이에요. 늦었으니 서둘러 뛰어갔겠지요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 3,
+    "question_type": "synonym",
+    "question": "'넉넉하다'와 뜻이 비슷한 낱말은 무엇일까요?",
+    "correct": "풍족하다",
+    "wrong": ["부족하다", "어렵다", "가난하다"],
+    "explanation": "모자라지 않고 충분한 것을 '넉넉하다', '풍족하다'라고 해요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 3,
+    "question_type": "synonym",
+    "question": "'조심하다'와 뜻이 비슷한 낱말은 무엇일까요?",
+    "correct": "주의하다",
+    "wrong": ["무시하다", "서두르다", "자랑하다"],
+    "explanation": "실수하거나 다치지 않게 마음을 쓰는 것을 '조심하다', '주의하다'라고 해요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 3,
+    "question_type": "antonym",
+    "question": "'찬성'의 반대말은 무엇일까요?",
+    "correct": "반대",
+    "wrong": ["동의", "승낙", "허락"],
+    "explanation": "남의 의견에 같은 생각을 하는 것이 '찬성', 다른 생각을 하는 것이 '반대'예요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 3,
+    "question_type": "antonym",
+    "question": "'증가'의 반대말은 무엇일까요?",
+    "correct": "감소",
+    "wrong": ["확대", "상승", "성장"],
+    "explanation": "수나 양이 늘어나는 것이 '증가', 줄어드는 것이 '감소'예요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 3,
+    "question_type": "spelling",
+    "question": "맞춤법이 바른 낱말은 어느 것일까요?",
+    "correct": "설거지",
+    "wrong": ["설겆이", "설거찌", "설걷이"],
+    "explanation": "음식을 먹고 난 뒤 그릇을 씻는 일은 '설거지'라고 써요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 3,
+    "question_type": "spelling",
+    "question": "바르게 표기된 부사는 어느 것일까요?",
+    "correct": "깨끗이",
+    "wrong": ["깨끗히", "깨끄시", "깨끄티"],
+    "explanation": "'깨끗하다'처럼 어간 끝이 'ㅅ'인 부사는 '-이'로 적으므로 '깨끗이'가 맞아요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 3,
+    "question_type": "odd_one_out",
+    "question": "나머지와 다른 하나는 무엇일까요?\n기쁘다 / 즐겁다 / 반갑다 / 쓸쓸하다",
+    "correct": "쓸쓸하다",
+    "wrong": ["기쁘다", "즐겁다", "반갑다"],
+    "explanation": "기쁘다, 즐겁다, 반갑다는 좋은 마음이고, 쓸쓸하다는 외롭고 허전한 마음이에요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 3,
+    "question_type": "odd_one_out",
+    "question": "나머지와 성격이 다른 하나는 무엇일까요?\n축구 / 수영 / 달리기 / 바이올린",
+    "correct": "바이올린",
+    "wrong": ["축구", "수영", "달리기"],
+    "explanation": "축구, 수영, 달리기는 몸을 움직여 하는 운동이고, 바이올린은 연주하는 악기예요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 3,
+    "question_type": "meaning",
+    "question": "'아랑곳하지 않다'는 무슨 뜻일까요?",
+    "correct": "신경 쓰거나 관심을 두지 않다",
+    "wrong": ["갑작스러운 일에 몹시 놀라다", "서둘러 다른 곳으로 떠나가다", "원하는 것을 얻어 크게 기뻐하다"],
+    "explanation": "'아랑곳하지 않는다'는 남의 말이나 주변 상황에 참견하거나 관심을 두지 않는다는 뜻이에요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 3,
+    "question_type": "meaning",
+    "question": "'너그럽다'의 뜻으로 알맞은 것은 무엇일까요?",
+    "correct": "마음이 넓고 남을 잘 감싸 주다",
+    "wrong": ["욕심이 많아 자기 것만 챙기다", "겁이 많아 작은 일에도 놀라다", "성격이 급해 벌컥 화를 내다"],
+    "explanation": "'너그럽다'는 마음씨가 넓어 남의 잘못이나 부족함을 잘 덮어주고 이해해 준다는 뜻이에요.",
+    "status": "approved"
+  },
 
-  {"grade_level": 4, "question_type": "cloze", "question": "밤새 내린 눈이 ___ 쌓여 온 세상이 하얗게 변했다.", "correct": "소복이", "wrong": ["후드득", "아슬아슬", "두근두근"], "explanation": "'소복이'는 쌓인 물건이 볼록하게 많은 모양이에요.", "status": "pending"},
-  {"grade_level": 4, "question_type": "cloze", "question": "갑작스러운 친구의 사과에 나는 어찌할 바를 몰라 ___ 서 있었다.", "correct": "멍하니", "wrong": ["가뿐히", "날쌔게", "반듯이"], "explanation": "'멍하니'는 정신이 나간 듯 아무 생각 없이 있는 모양이에요.", "status": "pending"},
-  {"grade_level": 4, "question_type": "synonym", "question": "'분명하다'와 뜻이 비슷한 낱말은 무엇일까요?", "correct": "확실하다", "wrong": ["모호하다", "희미하다", "복잡하다"], "explanation": "흐릿하지 않고 또렷한 것을 '분명하다', '확실하다'라고 해요.", "status": "pending"},
-  {"grade_level": 4, "question_type": "synonym", "question": "'신중하다'와 뜻이 비슷한 낱말은 무엇일까요?", "correct": "조심스럽다", "wrong": ["경솔하다", "성급하다", "태평하다"], "explanation": "'신중하다'는 매우 조심스럽다는 뜻이에요. 경솔하다·성급하다는 반대 느낌이에요.", "status": "pending"},
-  {"grade_level": 4, "question_type": "antonym", "question": "'승리'의 반대말은 무엇일까요?", "correct": "패배", "wrong": ["우승", "경기", "도전"], "explanation": "겨루어 이기는 것이 '승리', 지는 것이 '패배'예요.", "status": "pending"},
-  {"grade_level": 4, "question_type": "antonym", "question": "'낙관적'의 반대말은 무엇일까요?", "correct": "비관적", "wrong": ["긍정적", "적극적", "현실적"], "explanation": "일이 잘될 거라고 보는 것이 '낙관적', 잘 안될 거라고 보는 것이 '비관적'이에요.", "status": "pending"},
-  {"grade_level": 4, "question_type": "spelling", "question": "맞춤법이 바른 문장은 어느 것일까요?", "correct": "며칠 동안 비가 내렸다.", "wrong": ["몇일 동안 비가 내렸다.", "며칠 동안 비가 내렸따.", "멸일 동안 비가 내렸다."], "explanation": "'몇 일'이 아니라 '며칠'이라고 써요.", "status": "pending"},
-  {"grade_level": 4, "question_type": "meaning", "question": "속담 '가는 말이 고와야 오는 말이 곱다'의 뜻으로 알맞은 것은 무엇일까요?", "correct": "내가 남에게 좋게 말해야 남도 나에게 좋게 말한다", "wrong": ["말은 짧을수록 좋다", "먼저 떠나는 사람이 이긴다", "말을 많이 할수록 인기가 많다"], "explanation": "내가 곱게 말하면 남도 곱게 대답한다는 뜻으로, 말을 조심해서 하라는 가르침이에요.", "status": "pending"},
-  {"grade_level": 4, "question_type": "odd_one_out", "question": "나머지와 다른 하나는 무엇일까요?\n협동 / 협력 / 도움 / 경쟁", "correct": "경쟁", "wrong": ["협동", "협력", "도움"], "explanation": "협동, 협력, 도움은 서로 힘을 모으는 일이고, 경쟁은 서로 이기려고 겨루는 일이에요.", "status": "pending"},
+  {
+    "grade_level": 4,
+    "question_type": "cloze",
+    "question": "밤새 내린 눈이 ___ 쌓여 온 세상이 하얗게 변했다.",
+    "correct": "소복이",
+    "wrong": ["후드득", "아슬아슬", "두근두근"],
+    "explanation": "'소복이'는 쌓인 물건이 볼록하게 많은 모양이에요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 4,
+    "question_type": "cloze",
+    "question": "갑작스러운 친구의 사과에 나는 어찌할 바를 몰라 ___ 서 있었다.",
+    "correct": "멍하니",
+    "wrong": ["가뿐히", "날쌔게", "반듯이"],
+    "explanation": "'멍하니'는 정신이 나간 듯 아무 생각 없이 있는 모양이에요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 4,
+    "question_type": "synonym",
+    "question": "'분명하다'와 뜻이 비슷한 낱말은 무엇일까요?",
+    "correct": "확실하다",
+    "wrong": ["모호하다", "희미하다", "복잡하다"],
+    "explanation": "흐릿하지 않고 또렷한 것을 '분명하다', '확실하다'라고 해요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 4,
+    "question_type": "synonym",
+    "question": "'신중하다'와 뜻이 비슷한 낱말은 무엇일까요?",
+    "correct": "조심스럽다",
+    "wrong": ["경솔하다", "성급하다", "태평하다"],
+    "explanation": "'신중하다'는 매우 조심스럽다는 뜻이에요. 경솔하다·성급하다는 반대 느낌이에요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 4,
+    "question_type": "antonym",
+    "question": "'승리'의 반대말은 무엇일까요?",
+    "correct": "패배",
+    "wrong": ["우승", "경기", "도전"],
+    "explanation": "겨루어 이기는 것이 '승리', 지는 것이 '패배'예요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 4,
+    "question_type": "antonym",
+    "question": "'낙관적'의 반대말은 무엇일까요?",
+    "correct": "비관적",
+    "wrong": ["긍정적", "적극적", "현실적"],
+    "explanation": "일이 잘될 거라고 보는 것이 '낙관적', 잘 안될 거라고 보는 것이 '비관적'이에요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 4,
+    "question_type": "spelling",
+    "question": "맞춤법이 바른 문장은 어느 것일까요?",
+    "correct": "며칠 동안 비가 내렸다.",
+    "wrong": ["몇일 동안 비가 내렸다.", "며칠 동안 비가 내렸따.", "멸일 동안 비가 내렸다."],
+    "explanation": "'몇 일'이 아니라 '며칠'이라고 써요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 4,
+    "question_type": "spelling",
+    "question": "맞춤법이 바른 낱말은 어느 것일까요?",
+    "correct": "곰곰이",
+    "wrong": ["곰곰히", "곰고미", "곰곰의"],
+    "explanation": "골똘히 생각하는 모습을 뜻하는 부사는 '곰곰이'라고 써요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 4,
+    "question_type": "meaning",
+    "question": "속담 '가는 말이 고와야 오는 말이 곱다'의 뜻으로 알맞은 것은 무엇일까요?",
+    "correct": "내가 남에게 좋게 말해야 남도 나에게 좋게 대한다",
+    "wrong": ["말의 길이는 짧으면 짧을수록 듣는 사람에게 좋다", "먼저 길을 떠나는 사람이 승리를 차지할 수 있다", "남보다 말을 많이 할수록 사람들에게 인기가 많다"],
+    "explanation": "내가 곱게 말하면 남도 곱게 대답한다는 뜻으로, 말을 조심해서 하라는 가르침이에요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 4,
+    "question_type": "meaning",
+    "question": "속담 '발 없는 말이 천 리 간다'의 뜻으로 알맞은 것은 무엇일까요?",
+    "correct": "말은 순식간에 널리 퍼지므로 입을 늘 조심해야 한다",
+    "wrong": ["말을 타고 달릴 때는 속도를 줄여 천천히 가야 한다", "먼 길을 여행할 때는 튼튼한 말을 타는 것이 편하다", "한번 내뱉은 말은 아무리 후회해도 주워 담기 어렵다"],
+    "explanation": "소문이나 말은 발이 없어도 매우 빠르게 멀리 퍼져 나가므로 말조심을 해야 한다는 뜻이에요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 4,
+    "question_type": "odd_one_out",
+    "question": "나머지와 다른 하나는 무엇일까요?\n협동 / 협력 / 도움 / 경쟁",
+    "correct": "경쟁",
+    "wrong": ["협동", "협력", "도움"],
+    "explanation": "협동, 협력, 도움은 서로 힘을 모으는 일이고, 경쟁은 서로 이기려고 겨루는 일이에요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 4,
+    "question_type": "odd_one_out",
+    "question": "나머지와 다른 하나는 무엇일까요?\n온도계 / 풍속계 / 기압계 / 현미경",
+    "correct": "현미경",
+    "wrong": ["온도계", "풍속계", "기압계"],
+    "explanation": "온도계, 풍속계, 기압계는 날씨나 기상을 관측하는 기구이고, 현미경은 작은 물체를 확대해 보는 도구예요.",
+    "status": "approved"
+  },
 
-  {"grade_level": 5, "question_type": "cloze", "question": "그는 위기 상황에서도 당황하지 않고 ___ 대처했다.", "correct": "침착하게", "wrong": ["허둥지둥", "마지못해", "대충대충"], "explanation": "'당황하지 않고'와 어울리는 말은 마음을 가라앉혀 행동하는 '침착하게'예요.", "status": "pending"},
-  {"grade_level": 5, "question_type": "cloze", "question": "환경 오염을 줄이기 위해서는 일회용품 사용을 ___ 해야 한다.", "correct": "자제", "wrong": ["권장", "확대", "방치"], "explanation": "'자제'는 스스로 줄이거나 조절한다는 뜻이에요. 오염을 줄이려면 사용을 자제해야 해요.", "status": "pending"},
-  {"grade_level": 5, "question_type": "synonym", "question": "'타당하다'와 뜻이 비슷한 낱말은 무엇일까요?", "correct": "합당하다", "wrong": ["부당하다", "불가능하다", "어색하다"], "explanation": "이치에 맞고 알맞은 것을 '타당하다', '합당하다'라고 해요.", "status": "pending"},
-  {"grade_level": 5, "question_type": "meaning", "question": "'유추하다'의 뜻으로 알맞은 것은 무엇일까요?", "correct": "알고 있는 것에 비추어 미루어 짐작하다", "wrong": ["곧바로 실행에 옮기다", "그대로 베껴 쓰다", "소리 내어 읽다"], "explanation": "'유추'는 비슷한 점을 바탕으로 모르는 것을 미루어 헤아리는 것이에요.", "status": "pending"},
-  {"grade_level": 5, "question_type": "antonym", "question": "'간접'의 반대말은 무엇일까요?", "correct": "직접", "wrong": ["우회", "보통", "일반"], "explanation": "다른 것을 거치지 않고 바로 하는 것이 '직접', 거쳐서 하는 것이 '간접'이에요.", "status": "pending"},
-  {"grade_level": 5, "question_type": "antonym", "question": "'풍부하다'의 반대말은 무엇일까요?", "correct": "빈약하다", "wrong": ["넉넉하다", "다양하다", "흔하다"], "explanation": "넉넉하고 많은 것이 '풍부하다', 모자라고 보잘것없는 것이 '빈약하다'예요.", "status": "pending"},
-  {"grade_level": 5, "question_type": "spelling", "question": "맞춤법이 바른 문장은 어느 것일까요?", "correct": "오랜만에 친구를 만났다.", "wrong": ["오랫만에 친구를 만났다.", "오랜만에 친구를 만났따.", "오랜만에 친구을 만났다."], "explanation": "'오래간만'의 준말은 '오랜만'이에요. '오랫만'은 틀린 표기예요.", "status": "pending"},
-  {"grade_level": 5, "question_type": "odd_one_out", "question": "나머지와 다른 하나는 무엇일까요?\n장점 / 이점 / 강점 / 약점", "correct": "약점", "wrong": ["장점", "이점", "강점"], "explanation": "장점, 이점, 강점은 좋은 점이고, 약점은 부족하거나 모자란 점이에요.", "status": "pending"},
-  {"grade_level": 5, "question_type": "meaning", "question": "관용 표현 '발이 넓다'의 뜻은 무엇일까요?", "correct": "사귀어 아는 사람이 많다", "wrong": ["발 크기가 크다", "걸음이 매우 빠르다", "여행을 많이 다녔다"], "explanation": "'발이 넓다'는 사람을 많이 알고 사귄다는 뜻의 관용 표현이에요.", "status": "pending"},
+  {
+    "grade_level": 5,
+    "question_type": "cloze",
+    "question": "그는 위기 상황에서도 당황하지 않고 ___ 대처했다.",
+    "correct": "침착하게",
+    "wrong": ["허둥지둥", "마지못해", "대충대충"],
+    "explanation": "'당황하지 않고'와 어울리는 말은 마음을 가라앉혀 행동하는 '침착하게'예요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 5,
+    "question_type": "cloze",
+    "question": "환경 오염을 줄이기 위해서는 일회용품 사용을 ___ 해야 한다.",
+    "correct": "자제",
+    "wrong": ["권장", "확대", "방치"],
+    "explanation": "'자제'는 스스로 줄이거나 조절한다는 뜻이에요. 오염을 줄이려면 사용을 자제해야 해요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 5,
+    "question_type": "synonym",
+    "question": "'타당하다'와 뜻이 비슷한 낱말은 무엇일까요?",
+    "correct": "합당하다",
+    "wrong": ["부당하다", "불가능하다", "어색하다"],
+    "explanation": "이치에 맞고 알맞은 것을 '타당하다', '합당하다'라고 해요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 5,
+    "question_type": "synonym",
+    "question": "'극복하다'와 뜻이 비슷한 낱말은 무엇일까요?",
+    "correct": "이겨 내다",
+    "wrong": ["포기하다", "물러서다", "망설이다"],
+    "explanation": "어려움이나 고난을 견디어 내어 이기는 것을 '극복하다', '이겨 내다'라고 해요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 5,
+    "question_type": "antonym",
+    "question": "'간접'의 반대말은 무엇일까요?",
+    "correct": "직접",
+    "wrong": ["우회", "보통", "일반"],
+    "explanation": "다른 것을 거치지 않고 바로 하는 것이 '직접', 거쳐서 하는 것이 '간접'이에요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 5,
+    "question_type": "antonym",
+    "question": "'풍부하다'의 반대말은 무엇일까요?",
+    "correct": "빈약하다",
+    "wrong": ["넉넉하다", "다양하다", "흔하다"],
+    "explanation": "넉넉하고 많은 것이 '풍부하다', 모자라고 보잘것없는 것이 '빈약하다'예요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 5,
+    "question_type": "meaning",
+    "question": "'유추하다'의 뜻으로 알맞은 것은 무엇일까요?",
+    "correct": "알고 있는 사실에 비추어 다른 것을 미루어 짐작하다",
+    "wrong": ["다른 사람의 생각을 아무런 비판 없이 그대로 수용하다", "결론을 미리 정해 두고 억지로 끼워 맞춰 생각하다", "원인을 깊이 따지지 않고 눈앞의 문제만 서둘러 풀다"],
+    "explanation": "'유추'는 비슷한 점을 바탕으로 모르는 것을 미루어 헤아리는 것이에요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 5,
+    "question_type": "meaning",
+    "question": "관용 표현 '발이 넓다'의 뜻은 무엇일까요?",
+    "correct": "사귀어 아는 사람이 많다",
+    "wrong": ["신발의 크기가 유난히 크다", "걸음걸이가 남보다 몹시 빠르다", "먼 곳으로 여행을 자주 다닌다"],
+    "explanation": "'발이 넓다'는 사람을 많이 알고 사귄다는 뜻의 관용 표현이에요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 5,
+    "question_type": "spelling",
+    "question": "맞춤법이 바른 문장은 어느 것일까요?",
+    "correct": "오랜만에 친구를 만났다.",
+    "wrong": ["오랫만에 친구를 만났다.", "오랜만에 친구를 만났따.", "오랜만에 친구을 만났다."],
+    "explanation": "'오래간만'의 준말은 '오랜만'이에요. '오랫만'은 틀린 표기예요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 5,
+    "question_type": "spelling",
+    "question": "종결 어미의 표기가 바른 문장은 어느 것일까요?",
+    "correct": "그 일은 내가 먼저 할게.",
+    "wrong": ["그 일은 내가 먼저 할께.", "그 일은 내가 먼저 할꼐.", "그 일은 내가 먼저 핧게."],
+    "explanation": "어떤 행동을 할 것을 약속하는 어미는 예사소리 '-ㄹ게'로 적으므로 '할게'가 바른 표기예요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 5,
+    "question_type": "odd_one_out",
+    "question": "나머지와 다른 하나는 무엇일까요?\n장점 / 이점 / 강점 / 약점",
+    "correct": "약점",
+    "wrong": ["장점", "이점", "강점"],
+    "explanation": "장점, 이점, 강점은 좋은 점이고, 약점은 부족하거나 모자란 점이에요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 5,
+    "question_type": "odd_one_out",
+    "question": "나머지와 다른 하나는 무엇일까요?\n원인 / 까닭 / 이유 / 결과",
+    "correct": "결과",
+    "wrong": ["원인", "까닭", "이유"],
+    "explanation": "원인, 까닭, 이유는 어떤 일이 일어나게 된 바탕이고, 결과는 그 일로 말미암아 나타난 상태예요.",
+    "status": "approved"
+  },
 
-  {"grade_level": 6, "question_type": "cloze", "question": "그의 주장은 구체적인 근거가 없어서 ___ 이 부족하다.", "correct": "설득력", "wrong": ["상상력", "집중력", "지구력"], "explanation": "근거가 없으면 다른 사람을 납득시키는 힘, 즉 '설득력'이 약해져요.", "status": "pending"},
-  {"grade_level": 6, "question_type": "cloze", "question": "글을 읽을 때는 사실과 의견을 ___ 하여 읽어야 한다.", "correct": "구별", "wrong": ["혼동", "생략", "반복"], "explanation": "'구별'은 서로 다른 것을 나누어 가르는 것이에요. 사실과 의견은 구별해서 읽어야 해요.", "status": "pending"},
-  {"grade_level": 6, "question_type": "meaning", "question": "'모순'의 뜻으로 가장 알맞은 것은 무엇일까요?", "correct": "앞뒤가 서로 맞지 않음", "wrong": ["서로 돕고 의지함", "같은 생각을 함", "새로운 일을 시작함"], "explanation": "'모순'은 말이나 행동의 앞뒤가 서로 맞지 않는 것을 말해요.", "status": "pending"},
-  {"grade_level": 6, "question_type": "synonym", "question": "'지속하다'와 뜻이 비슷한 낱말은 무엇일까요?", "correct": "이어 가다", "wrong": ["그만두다", "시작하다", "바꾸다"], "explanation": "어떤 상태나 일을 계속해서 이어 가는 것을 '지속하다'라고 해요.", "status": "pending"},
-  {"grade_level": 6, "question_type": "antonym", "question": "'객관적'의 반대말은 무엇일까요?", "correct": "주관적", "wrong": ["합리적", "논리적", "일반적"], "explanation": "개인의 생각이나 감정에 따르는 것이 '주관적', 누구나 인정할 사실에 따르는 것이 '객관적'이에요.", "status": "pending"},
-  {"grade_level": 6, "question_type": "antonym", "question": "'절약'의 반대말은 무엇일까요?", "correct": "낭비", "wrong": ["저축", "투자", "소득"], "explanation": "아껴 쓰는 것이 '절약', 헛되이 마구 쓰는 것이 '낭비'예요.", "status": "pending"},
-  {"grade_level": 6, "question_type": "spelling", "question": "맞춤법이 바른 낱말은 어느 것일까요?", "correct": "일부러", "wrong": ["일부로", "일뿌러", "이부러"], "explanation": "'마음먹고 하는' 뜻의 낱말은 '일부러'라고 써요. '일부로'는 틀린 표기예요.", "status": "pending"},
-  {"grade_level": 6, "question_type": "odd_one_out", "question": "주장하는 글을 이루는 요소가 아닌 것은 무엇일까요?\n주장 / 근거 / 이유 / 감탄", "correct": "감탄", "wrong": ["주장", "근거", "이유"], "explanation": "주장하는 글은 주장을 말하고 그 근거와 이유를 들어 설득해요. 감탄은 느낌을 드러내는 표현이에요.", "status": "pending"},
-  {"grade_level": 6, "question_type": "meaning", "question": "관용 표현 '귀가 얇다'의 뜻은 무엇일까요?", "correct": "남의 말에 쉽게 마음이 흔들린다", "wrong": ["작은 소리도 잘 듣는다", "귀의 크기가 작다", "소문을 잘 퍼뜨린다"], "explanation": "'귀가 얇다'는 남의 말을 쉽게 믿고 따라간다는 뜻이에요.", "status": "pending"}
+  {
+    "grade_level": 6,
+    "question_type": "cloze",
+    "question": "그의 주장은 구체적인 근거가 없어서 ___이 부족하다.",
+    "correct": "설득력",
+    "wrong": ["상상력", "집중력", "지구력"],
+    "explanation": "근거가 없으면 다른 사람을 납득시키는 힘, 즉 '설득력'이 약해져요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 6,
+    "question_type": "cloze",
+    "question": "글을 읽을 때는 사실과 의견을 ___ 하여 읽어야 한다.",
+    "correct": "구별",
+    "wrong": ["혼동", "생략", "반복"],
+    "explanation": "'구별'은 서로 다른 것을 나누어 가르는 것이에요. 사실과 의견은 구별해서 읽어야 해요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 6,
+    "question_type": "meaning",
+    "question": "'모순'의 뜻으로 가장 알맞은 것은 무엇일까요?",
+    "correct": "말이나 행동의 앞뒤가 서로 맞지 않음",
+    "wrong": ["서로 부족한 점을 채우며 굳게 의지함", "여러 사람이 한마음으로 뜻을 모음", "새로운 일을 시작하기 위해 계획을 세움"],
+    "explanation": "'모순'은 말이나 행동의 앞뒤가 서로 맞지 않는 것을 말해요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 6,
+    "question_type": "meaning",
+    "question": "관용 표현 '귀가 얇다'의 뜻은 무엇일까요?",
+    "correct": "남의 말에 쉽게 마음이 흔들린다",
+    "wrong": ["작은 소리도 놓치지 않고 잘 듣는다", "귀의 생김새나 크기가 남보다 작다", "남에게 들은 소문을 여기저기 퍼뜨린다"],
+    "explanation": "'귀가 얇다'는 남의 말을 쉽게 믿고 따라간다는 뜻이에요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 6,
+    "question_type": "synonym",
+    "question": "'지속하다'와 뜻이 비슷한 낱말은 무엇일까요?",
+    "correct": "이어 가다",
+    "wrong": ["그만두다", "시작하다", "바꾸다"],
+    "explanation": "어떤 상태나 일을 계속해서 이어 가는 것을 '지속하다'라고 해요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 6,
+    "question_type": "synonym",
+    "question": "'간주하다'와 뜻이 비슷한 낱말은 무엇일까요?",
+    "correct": "여기다",
+    "wrong": ["의심하다", "부정하다", "반대하다"],
+    "explanation": "어떠하다고 생각하여 그렇다고 인정하거나 평가하는 것을 '간주하다', '여기다'라고 해요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 6,
+    "question_type": "antonym",
+    "question": "'객관적'의 반대말은 무엇일까요?",
+    "correct": "주관적",
+    "wrong": ["합리적", "논리적", "일반적"],
+    "explanation": "개인의 생각이나 감정에 따르는 것이 '주관적', 누구나 인정할 사실에 따르는 것이 '객관적'이에요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 6,
+    "question_type": "antonym",
+    "question": "'절약'의 반대말은 무엇일까요?",
+    "correct": "낭비",
+    "wrong": ["저축", "투자", "소득"],
+    "explanation": "아껴 쓰는 것이 '절약', 헛되이 마구 쓰는 것이 '낭비'예요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 6,
+    "question_type": "spelling",
+    "question": "맞춤법이 바른 낱말은 어느 것일까요?",
+    "correct": "일부러",
+    "wrong": ["일부로", "일뿌러", "이부러"],
+    "explanation": "'마음먹고 하는' 뜻의 낱말은 '일부러'라고 써요. '일부로'는 틀린 표기예요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 6,
+    "question_type": "spelling",
+    "question": "맞춤법이 바른 문장은 어느 것일까요?",
+    "correct": "어이가 없어서 말이 안 나왔다.",
+    "wrong": ["어의가 없어서 말이 안 나왔다.", "어이가 업서서 말이 안 나왔다.", "어의가 업서 말이 안 나왔다."],
+    "explanation": "어처구니가 없거나 기가 막힐 때는 '어이없다'이므로 '어이가 없다'가 맞아요. '어의'는 대궐 안의 의사를 뜻해요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 6,
+    "question_type": "odd_one_out",
+    "question": "주장하는 글을 이루는 요소가 아닌 것은 무엇일까요?\n주장 / 근거 / 이유 / 감탄",
+    "correct": "감탄",
+    "wrong": ["주장", "근거", "이유"],
+    "explanation": "주장하는 글은 주장을 말하고 그 근거와 이유를 들어 설득해요. 감탄은 느낌을 드러내는 표현이에요.",
+    "status": "approved"
+  },
+  {
+    "grade_level": 6,
+    "question_type": "odd_one_out",
+    "question": "나머지와 성격이 다른 하나는 무엇일까요?\n직유법 / 은유법 / 의인법 / 연역법",
+    "correct": "연역법",
+    "wrong": ["직유법", "은유법", "의인법"],
+    "explanation": "직유법, 은유법, 의인법은 문학에서 대상을 실감 나게 표현하는 비유법이고, 연역법은 논리적 추론 방식이에요.",
+    "status": "approved"
+  }
 ]

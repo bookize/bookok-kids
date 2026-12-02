@@ -71,7 +71,7 @@ export async function validateQuestion({ llm, solverModel, passage, q, siblings 
 }
 
 function renderReviewMarkdown(passages) {
-    const lines = ["# 문해력 문항 검수\n", "상태를 바꾸려면 `node scripts/literacy/approve.mjs`를 쓰세요. (uid 기준)\n"];
+    const lines = ["# 문해력 문항 검수\n", "승인/수정은 `npm run literacy:sheets:import`로 Google 시트에 반영해 진행하세요. (uid 기준)\n"];
     for (const p of passages) {
         lines.push(`\n---\n\n## [${p.grade_level}학년/${p.genre}] ${p.title}\n`);
         if (p._warnings?.length) lines.push(...p._warnings.map((w) => `> ⚠ ${w}`), "");

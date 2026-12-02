@@ -3,14 +3,14 @@ import { useEffect, useState } from "react";
 import { Book } from "@shared/types";
 import { toBook, type BookApiItem } from "@shared/lib/book-mapper";
 import BookGrid from "@features/books/BookGrid";
-import { ChevronRight, BookX } from "lucide-react";
+import { BookX } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { RECOMMENDATION_TABS } from "@shared/lib/constants";
 import EmptyState from "@shared/ui/EmptyState";
 import SkeletonLoader from "@shared/ui/SkeletonLoader";
 import { safeFetch } from "@shared/lib/api";
 
-import { supabase, supabaseUrl, supabaseAnonKey } from "@shared/lib/supabase";
+import { supabaseUrl, supabaseAnonKey } from "@shared/lib/supabase";
 
 interface RecommendationSectionProps {
     title: string;

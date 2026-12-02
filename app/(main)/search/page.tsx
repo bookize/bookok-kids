@@ -2,15 +2,13 @@
 
 import { useEffect, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import { toast } from "sonner";
 import { safeFetch } from "@shared/lib/api";
 import { Book, Child, MainMenu } from "@shared/types";
 import { toBook } from "@shared/lib/book-mapper";
-import BookGrid from "@features/books/BookGrid";
 import BookList from "@features/books/BookList";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import Header from "@shared/ui/Header";
-import Sidebar from "@shared/ui/Sidebar";
+import Header from "@widgets/layout/Header";
+import Sidebar from "@widgets/layout/Sidebar";
 import { useAuth } from "@features/auth/AuthContext";
 import { supabase, supabaseUrl, supabaseAnonKey } from "@shared/lib/supabase";
 import Yes24Attribution from "@features/books/Yes24Attribution";

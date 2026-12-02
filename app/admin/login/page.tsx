@@ -61,7 +61,7 @@ export default function AdminLoginPage() {
                     setIsLoading(false);
                 }
             }
-        } catch (err) {
+        } catch {
             toast.error("로그인 중 오류가 발생했습니다.");
             setIsLoading(false);
         }

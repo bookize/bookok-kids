@@ -4,8 +4,9 @@ AI가 문항 초안을 만들고, 규칙 검사와 독립 모델 풀이로 걸�
 모든 명령은 저장소 루트에서 실행하며 `.env.local`에 `OPENAI_API_KEY`(1·2단계), `NEXT_PUBLIC_SUPABASE_URL`/`SUPABASE_SERVICE_ROLE_KEY`(3단계)가 필요합니다.
 
 ```
-passages.json ──generate──▶ drafts.json ──validate──▶ validated.json ──(사람 검수)──▶ seed ──▶ DB
-                                                    └▶ review.md
+직접 관리:  Google 시트(문해력_문제) ◀──sheets push/pull──▶ DB
+
+AI 초안:   passages.json ──generate──▶ drafts.json ──validate──▶ validated.json ──sheets import──▶ Google 시트 ──(검수)──▶ sheets pull ──▶ DB
 ```
 
 ## 사전 준비 (한 번)
@@ -56,21 +57,23 @@ npm run literacy:validate -- --in scripts/literacy/data/drafts.json --out script
 - `--no-llm`이면 규칙 검사만 합니다. 같은 문서를 다시 실행해도 사람이 정한 `approved`/`rejected`는 유지됩니다.
 - 풀이 검사에 쓰는 `--solver-model`(기본 `gpt-4o-mini`)이 출제 모델과 같은 계열이라 **완전히 독립적이지 않습니다.** 자동 검수는 걸러내는 장치이고, 승인은 사람이 합니다.
 
-## 4. 사람 검수
-`review.md`를 보고 지문당 문항을 확인합니다. 확인할 것: 정답이 정말 하나인가 · 학년에 맞는 낱말인가 · 영역 분류가 맞는가 · 해설이 정확한가 · 편향·부적절한 내용이 없는가.
-```bash
-npm run literacy:approve -- --in scripts/literacy/data/validated.json --approve-pending --reject <uid>,<uid>
-npm run literacy:approve -- --in scripts/literacy/data/validated.json --approve <uid>   # 자동 탈락 문항을 사람이 살리는 경우
-```
-문구를 고치려면 `validated.json`을 직접 수정한 뒤 3단계를 다시 실행하세요.
+## 4. Google 시트로 초안 올리기 & 사람 검수·DB 반영
+검증한 초안(`validated.json`)이나 낱말 문항(`words.json`)은 Google 시트([문해력_문제](https://docs.google.com/spreadsheets/d/1KT9q-Cq0VkpKaT6PVjR5wQ9mCcL54Ol89yrq7qpOYOI/edit))로 바로 병합해 검수·승인합니다.
 
-## 5. DB 반영
 ```bash
-npm run literacy:seed -- --in scripts/literacy/data/validated.json --dry-run   # 먼저 확인
-npm run literacy:seed -- --in scripts/literacy/data/validated.json
+# 1) AI 초안을 Google 시트에 병합 (미승인 상태 + 자동검수 플래그는 review_note에 기록)
+npm run literacy:sheets:import -- --in scripts/literacy/data/validated.json
+
+# 2) Google 시트에서 내용 수정 및 is_active / is_verified = TRUE 승인 후 검증
+npm run literacy:sheets:validate
+
+# 3) DB 반영 미리보기 및 실제 반영
+npm run literacy:sheets:pull -- --dry-run
+npm run literacy:sheets:pull -- --sync-ids
 ```
-- `approved`는 `is_verified=true`(출제됨), `pending`은 `false`(출제 안 됨), 반려·자동 탈락은 저장하지 않습니다.
-- 지문은 **4개 영역 모두에 승인 문항이 있을 때만** 활성화됩니다. 이미 있는 문항은 덮어쓰지 않습니다.
+- `is_verified=TRUE`인 문항만 실제 서비스에 출제되며, `FALSE`인 문항은 저장만 되고 출제되지 않습니다.
+- 지문은 **4개 영역 모두에 승인 문항이 있을 때만** 출제 가능하며, `sheets.mjs pull`이 4개 영역 누락 여부를 경고합니다.
+- 세부 시트 컬럼 규칙 및 로컬 `.xlsx` 파일(`--file`) 사용법은 [literacy-sheets-guide.md](literacy-sheets-guide.md)를 참고하세요.
 
 ## 출제 규칙
 한 번의 점검에서 영역당 최대 3문항(`MAX_QUESTIONS_PER_AREA`), 영역 순서 → `item_order` 순으로 출제합니다. 출제와 채점이 같은 선택 함수를 쓰므로 출제하지 않은 문항이 오답 처리되지 않습니다.
@@ -90,13 +93,12 @@ npm run literacy:seed -- --in scripts/literacy/data/validated.json
 ```
 정답과 오답을 나눠 적으면 스크립트가 보기를 섞습니다. 빈칸 문항은 질문에 `___`를 넣습니다.
 
-### 명령
+### 낱말 퀴즈 시트 병합 및 관리
+새 낱말 문항은 Google 시트의 `낱말퀴즈` 탭에서 직접 추가·수정하거나, JSON 파일(`scripts/literacy/data/words.json`)을 시트에 병합한 뒤 반영할 수 있습니다.
 ```bash
-npm run literacy:words -- --in scripts/literacy/data/words.json                      # 규칙 검사만
-npm run literacy:words -- --in scripts/literacy/data/words.json --seed --dry-run     # 반영 미리보기
-npm run literacy:words -- --in scripts/literacy/data/words.json --seed               # 저장 (pending은 출제 안 됨)
-npm run literacy:words -- --in scripts/literacy/data/words.json --seed --approve-pending   # 사람이 검수한 문항을 승인으로 저장·승격
+npm run literacy:sheets:import -- --words scripts/literacy/data/words.json
+npm run literacy:sheets:pull -- --dry-run
+npm run literacy:sheets:pull -- --sync-ids
 ```
-- 정답이 하나인지, 학년에 맞는 낱말인지, 비슷한말·반대말이 정확한지는 **사람이 확인**한 뒤 승인합니다. 규칙 검사는 구조·중복·빈칸·길이 단서만 봅니다.
-- 이미 출제 중인 문항의 내용은 이 명령으로 바뀌지 않습니다. 고치려면 해당 행을 먼저 `is_verified=false`로 내린 뒤 수정하세요.
+- 정답이 하나인지, 학년에 맞는 낱말인지, 비슷한말·반대말이 정확한지는 **사람이 확인**한 뒤 `is_verified=TRUE`로 승인합니다. 규칙 검사는 구조·중복·빈칸·길이 단서만 봅니다.
 - 마이그레이션 `20261024120000_literacy_word_quiz.sql`이 필요합니다(지문에 묶이지 않는 문항, 첫 답 고정 테이블).

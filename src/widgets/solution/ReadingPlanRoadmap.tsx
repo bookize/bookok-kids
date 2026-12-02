@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Book, Child } from "@shared/types";
 import { Calendar, Target, Lightbulb, ChevronDown, ChevronUp, Sparkles, CheckCircle2, BookOpen, Activity, Loader2 } from "lucide-react";
 import { supabase } from "@shared/lib/supabase";

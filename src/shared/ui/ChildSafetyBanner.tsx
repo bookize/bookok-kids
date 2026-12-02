@@ -1,6 +1,6 @@
 "use client";
 
-import { ShieldAlert, Info } from "lucide-react";
+import { ShieldAlert } from "lucide-react";
 
 interface ChildSafetyBannerProps {
     className?: string;

@@ -276,7 +276,7 @@ async function fetchYes24Book(isbn13: string, apiKey: string): Promise<BookItem 
     const data = await yes24Get(`/goods/itemDetail?searchType=ISBN13&query=${isbn13}&detail=Y`, apiKey);
     const raw = data.data?.items?.[0];
     if (raw && isNotBookSet(raw) && raw.cover && KIDS_CATEGORY.test(raw.goodsSortNm || "")) item = normalizeItem(raw, isbn13);
-  } catch (_e) {
+  } catch {
     return null; // 일시 오류는 캐시하지 않음
   }
   yes24Cache.set(isbn13, item);
@@ -319,7 +319,7 @@ serve(async (req) => {
     if (req.method === "POST") {
       try {
         body = await req.json();
-      } catch (_e) {
+      } catch {
         // 본문이 없거나 JSON 이 아니면 쿼리스트링만 사용
       }
     }
@@ -419,6 +419,7 @@ serve(async (req) => {
     const items = sortItems(rawItems.map((it: any) => normalizeItem(it)), sort);
     return json({ totalResults: data.data?.totalCount || items.length, item: items });
   } catch (error: any) {
-    return json({ error: "Failed to fetch recommendations.", details: error.message }, 500);
+    console.error("Recommendations error:", error);
+    return json({ error: "추천 도서를 불러오는 중 일시적인 오류가 발생했습니다." }, 500);
   }
 });
