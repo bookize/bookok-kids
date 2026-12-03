@@ -344,8 +344,10 @@ erDiagram
 ```sql
 -- 평점: 0.5 단위, 0.5~5.0
 CHECK (rating BETWEEN 0.5 AND 5.0 AND (rating * 2) = floor(rating * 2))
--- 미래 날짜 금지 (KST 기준)
-CHECK (read_date <= (now() AT TIME ZONE 'Asia/Seoul')::date)
+-- 미래 날짜 금지(KST)는 API 검증(zod)에서 처리한다.
+-- now()를 쓰는 CHECK는 덤프/복원 시 과거 데이터가 깨질 수 있어 DB 제약으로 두지 않는다.
+-- 같은 책·같은 날 중복 기록 방지
+UNIQUE (user_id, book_id, read_date)
 CHECK (char_length(review) <= 2000)
 
 -- 통계·목록의 주 접근 경로
