@@ -90,7 +90,7 @@ export default function Header({
                             />
                         </div>
                     </div>
-                    <span className="text-[19px] lg:text-[23px] font-extrabold text-[#101828] tracking-tight">Book,ok</span>
+                    <span className="text-[19px] lg:text-[23px] font-extrabold text-[#101828] tracking-tight">Book,ok Kids</span>
                 </div>
 
                 {/* Desktop Search Bar */}

@@ -78,7 +78,7 @@ export default function SplashScreen() {
     return (
         <div
             role="status"
-            aria-label="북콕을 불러오는 중"
+            aria-label="북콕 키즈를 불러오는 중"
             className="fixed inset-0 transition-opacity duration-500 ease-in-out lg:hidden overflow-hidden"
             style={{ opacity, zIndex: 9999, backgroundColor: "#FFFFFF" }}
         >
@@ -110,7 +110,7 @@ export default function SplashScreen() {
                         priority
                         className="splash-3d w-[min(25vw,120px)] h-auto"
                     />
-                    <span className="font-extrabold leading-none text-[#01C54F] text-[min(8.6vw,42px)]">북콕</span>
+                    <span className="font-extrabold leading-none whitespace-nowrap text-[#01C54F] text-[min(8.6vw,42px)]">북콕 키즈</span>
                 </div>
 
                 <p className="splash-rise-2 mt-[2.2vh] font-bold text-[#6B7280] text-[clamp(13px,3.9vw,17px)]">

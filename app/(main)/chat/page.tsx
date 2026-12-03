@@ -79,7 +79,7 @@ export default function ChatPage() {
                 if (newMsgs[0]) {
                     newMsgs[0] = {
                         ...newMsgs[0],
-                        content: "안녕하세요! 북콕 AI 사서입니다.\n로그인하시면 우리 아이의 연령 and 성향에 딱 맞는 도서 추천과 맞춤 큐레이션을 경험하실 수 있어요. 로그인하시겠어요?"
+                        content: "안녕하세요! 북콕 키즈 AI 사서입니다.\n로그인하시면 우리 아이의 연령 and 성향에 딱 맞는 도서 추천과 맞춤 큐레이션을 경험하실 수 있어요. 로그인하시겠어요?"
                     };
                 }
                 return newMsgs;
@@ -411,7 +411,7 @@ export default function ChatPage() {
                     </button>
                     <div>
                         <div className="flex items-center gap-1">
-                            <span className="font-black text-[16px] tracking-tight">북콕 AI 사서</span>
+                            <span className="font-black text-[16px] tracking-tight">북콕 키즈 AI 사서</span>
                             <span className="w-1.5 h-1.5 bg-[#16A34A] rounded-full mt-0.5 animate-pulse" />
                         </div>
                         <span className="text-[10px] font-bold text-[#16A34A] tracking-tighter block leading-none mt-0.5">● 대화 중</span>

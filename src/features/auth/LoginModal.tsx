@@ -354,7 +354,7 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
                         {isEmailMode ? "이메일 로그인" : "로그인/회원가입"}
                     </h2>
                     <p className="text-[#1e2939]/70 text-sm font-medium leading-relaxed break-keep">
-                        북콕(Book,ok)에서 아이들의<br />지속가능한 독서를 형성해보세요.
+                        북콕 키즈(Book,ok Kids)에서 아이들의<br />지속가능한 독서를 형성해보세요.
                     </p>
                 </div>
 

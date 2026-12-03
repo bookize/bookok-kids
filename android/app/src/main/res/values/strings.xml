@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">북콕</string>
-    <string name="title_activity_main">북콕</string>
+    <string name="app_name">북콕 키즈</string>
+    <string name="title_activity_main">북콕 키즈</string>
     <string name="package_name">com.bookok.kr</string>
     <string name="custom_url_scheme">com.bookok.kr</string>
     <string name="server_client_id">54141143854-1nahh5nueb5njrlvd748dkbm0a34sks9.apps.googleusercontent.com</string>
