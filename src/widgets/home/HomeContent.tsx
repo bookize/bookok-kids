@@ -697,7 +697,7 @@ function HomeContentInner() {
                                         />
                                     </div>
                                 </div>
-                                <span className="text-[17px] font-extrabold tracking-tight text-[#101828]">Book,ok</span>
+                                <span className="text-[17px] font-extrabold tracking-tight text-[#101828]">Book,ok Kids</span>
                             </div>
 
                             <div className="flex items-center gap-3">

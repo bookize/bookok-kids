@@ -8,14 +8,14 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
-# 🤖 Book,ok AI Agent Operating Manual & Architecture Principles
+# 🤖 Book,ok Kids AI Agent Operating Manual & Architecture Principles
 
-이 문서는 **Book,ok(우리 아이 맞춤 독서 플랫폼)** 코드베이스에서 작업하는 모든 AI 어시스턴트 및 개발자가 반드시 준수해야 하는 **아키텍처 원칙, 기술 스택 가이드, 코딩 표준**을 정의합니다.
+이 문서는 **북콕 키즈(Book,ok Kids, 우리 아이 맞춤 독서 플랫폼)** 코드베이스에서 작업하는 모든 AI 어시스턴트 및 개발자가 반드시 준수해야 하는 **아키텍처 원칙, 기술 스택 가이드, 코딩 표준**을 정의합니다.
 
 ---
 
 ## 1. 서비스 개요 및 미션
-- **서비스명**: Book,ok (북콕)
+- **서비스명**: 북콕 키즈 (Book,ok Kids) — 성인 대상 북콕은 별도 레포 `bookok-e/bookok-app`에서 운영 (기획: `docs/bookok-reader-app-plan.md`)
 - **미션**: AI 기술과 공공/민간 도서 데이터를 결합하여 아이들의 독서 성향을 분석하고, 맞춤형 도서 추천 및 독서 기록·성장 솔루션을 제공하는 웹/앱 하이브리드 서비스입니다.
 - **타겟 사용자**: 유아 및 초등학생 자녀를 둔 학부모, 어린이 독자, 서비스 관리자.
 

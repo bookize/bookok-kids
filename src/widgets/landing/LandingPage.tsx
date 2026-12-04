@@ -85,7 +85,7 @@ export default function LandingPage() {
                 />
               </div>
             </div>
-            <span className="text-xl sm:text-2xl font-black text-[#101828] tracking-tight">BookOk</span>
+            <span className="text-xl sm:text-2xl font-black text-[#101828] tracking-tight">BookOk Kids</span>
           </div>
 
           {/* Simple Navigation Menu */}
@@ -574,7 +574,7 @@ export default function LandingPage() {
                     />
                   </div>
                 </div>
-                <span className="text-lg font-black text-[#101828] tracking-tight">BookOk</span>
+                <span className="text-lg font-black text-[#101828] tracking-tight">BookOk Kids</span>
               </div>
               <p className="text-gray-400 text-sm leading-relaxed max-w-sm mb-6 font-medium break-keep">
                 AI 기반 독서 성향 분석과 연령별 맞춤 도서 추천으로 우리 아이의 올바른 평생 독서 습관을 함께 만들어갑니다.

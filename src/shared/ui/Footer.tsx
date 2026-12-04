@@ -7,7 +7,7 @@ const Footer = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-12 mb-12">
           <div>
             <Link href="/" className="inline-block">
-              <h3 className="text-xl font-black text-[#2E5A44] mb-6 hover:opacity-80 transition-opacity">Book,ok</h3>
+              <h3 className="text-xl font-black text-[#2E5A44] mb-6 hover:opacity-80 transition-opacity">Book,ok Kids</h3>
             </Link>
             <p className="text-gray-400 text-sm leading-relaxed max-w-sm mb-6">
               AI 기반 독서 성향 분석과 연령별 맞춤 도서 추천으로<br />
