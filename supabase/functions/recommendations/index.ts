@@ -414,8 +414,12 @@ serve(async (req) => {
       `/goods/itemList?query=${encodeURIComponent(query || "어린이 베스트셀러")}&page=${page}&pageSize=${pageSize}&category=BOOK&detail=Y`,
       apiKey,
     );
-    // 검색 화면(apiType=Search)은 사용자가 직접 찾는 것이므로 세트도 노출, 추천 용도 호출만 세트 제외
-    const rawItems = apiType === "Search" ? data.data?.items || [] : (data.data?.items || []).filter(isNotBookSet);
+    // 검색 화면(apiType=Search)은 사용자가 직접 찾는 것이므로 세트도 노출, 추천 용도 호출만 세트 제외.
+    // 키워드 검색은 categoryId 를 적용하지 못해 성인 도서가 섞이므로, 추천 용도 호출은 YES24 분류가
+    // 어린이·유아·초등·청소년인 도서만 통과시킨다. (YES24 분류가 없는 항목은 어린이 도서로 볼 수 없어 제외)
+    const rawItems = apiType === "Search"
+      ? data.data?.items || []
+      : (data.data?.items || []).filter((it: any) => isNotBookSet(it) && KIDS_CATEGORY.test(it.goodsSortNm || ""));
     const items = sortItems(rawItems.map((it: any) => normalizeItem(it)), sort);
     return json({ totalResults: data.data?.totalCount || items.length, item: items });
   } catch (error: any) {
