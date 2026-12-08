@@ -5,6 +5,7 @@ import { ArrowUpRight } from "lucide-react";
 import { LiteracyPrescribedBook } from "@shared/types";
 import OptimizedImage from "@shared/ui/OptimizedImage";
 import BookRating from "@shared/ui/BookRating";
+import { trackEvent } from "@shared/lib/analytics";
 
 interface LiteracyReportPrescribedBooksProps {
     books: LiteracyPrescribedBook[];
@@ -55,6 +56,13 @@ export default function LiteracyReportPrescribedBooks({
                         <Link
                             key={book.id || idx}
                             href={`/book/?id=${book.id || book.bookid}`}
+                            onClick={() =>
+                                trackEvent("book_card_click", {
+                                    source: "literacy_report",
+                                    book_id: String(book.id || book.bookid),
+                                    position: idx + 1,
+                                })
+                            }
                             className="group bg-[#F9FAFB] hover:bg-white rounded-[24px] p-4 border border-gray-100 hover:border-[#16A34A]/40 transition-all duration-300 cursor-pointer flex sm:flex-col gap-4 hover:shadow-md"
                         >
                             <div className="relative w-24 sm:w-full h-32 sm:h-48 rounded-xl overflow-hidden bg-white border border-gray-100 shrink-0">

@@ -30,16 +30,19 @@ export default function Sidebar({
     const { openLoginModal } = useLoginModal();
     const router = useRouter();
     const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-    const [readCount, setReadCount] = useState<number | null>(null);
+    const [readCountState, setReadCountState] = useState<{ childId: string; count: number } | null>(null);
 
     const currentChild = activeChild || contextActiveChild;
+    const readCount = user && currentChild && readCountState?.childId === String(currentChild.id)
+        ? readCountState.count
+        : null;
 
     useEffect(() => {
         if (!user || !currentChild) {
-            setReadCount(null);
             return;
         }
         let isMounted = true;
+        const targetChildId = String(currentChild.id);
         const fetchReadCount = async () => {
             try {
                 const { count, error } = await supabase
@@ -47,7 +50,7 @@ export default function Sidebar({
                     .select('*', { count: 'exact', head: true })
                     .eq('child_id', currentChild.id);
                 if (!error && isMounted && count !== null) {
-                    setReadCount(count);
+                    setReadCountState({ childId: targetChildId, count });
                 }
             } catch {
                 // fallback

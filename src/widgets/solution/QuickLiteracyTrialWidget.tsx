@@ -238,7 +238,10 @@ export default function QuickLiteracyTrialWidget() {
                                 {!user && (
                                     <button
                                         type="button"
-                                        onClick={openLoginModal}
+                                        onClick={() => {
+                                            trackEvent("quick_trial_cta_click", { target: "login_save" });
+                                            openLoginModal();
+                                        }}
                                         className="w-full sm:w-auto px-6 py-4 rounded-2xl bg-white hover:bg-gray-50 text-[#2E5A44] border border-emerald-200 font-extrabold text-sm transition-colors cursor-pointer"
                                     >
                                         로그인하고 진단 결과 영구 저장하기

@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { BookOpen, ChevronDown, ChevronUp, ExternalLink, MapPin, Sparkles, Star } from "lucide-react";
 import type { RecommendedBookItem } from "@shared/api/types";
+import { trackEvent } from "@shared/lib/analytics";
 
 interface BookRecommendationCardProps {
   book: RecommendedBookItem;
@@ -191,7 +192,12 @@ export default function BookRecommendationCard({
           <button
             type="button"
             aria-expanded={tocOpen}
-            onClick={() => setTocOpen((prev) => !prev)}
+            onClick={() => {
+              if (!tocOpen) {
+                trackEvent("concierge_toc_toggle", { book_id: book.isbn });
+              }
+              setTocOpen((prev) => !prev);
+            }}
             className="w-full min-h-[38px] px-1 flex items-center justify-between text-[13px] font-bold text-[#1A1A1A] hover:text-[#2E5A44] transition-colors cursor-pointer"
           >
             <span>목차 미리보기</span>

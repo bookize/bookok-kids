@@ -34,7 +34,7 @@ export function ResultLoadingView() {
             {LOADING_MESSAGES[stepIndex]}
           </p>
           <p className="text-[12px] text-[#6B7280] mt-0.5">
-            목차와 책 내용을 함께 대조하고 있어 잠시 시간이 걸릴 수 있어요.
+            목차와 책 내용을 함께 대조하고 있어요. 처음 요청은 최대 30초 정도 걸릴 수 있어요.
           </p>
         </div>
       </div>

@@ -44,7 +44,8 @@ export default function ParentalGateModal({
     };
 
     useEffect(() => {
-        if (isOpen && typeof window !== 'undefined') {
+        if (!isOpen || typeof window === 'undefined') return;
+        const timer = setTimeout(() => {
             const stored = localStorage.getItem('bookok_parental_pin');
             if (stored && stored !== '0000') {
                 setSavedPin(stored);
@@ -54,7 +55,8 @@ export default function ParentalGateModal({
             generateMathProblem();
             setPinInput("");
             setErrorMsg("");
-        }
+        }, 0);
+        return () => clearTimeout(timer);
     }, [isOpen]);
 
     if (!isOpen) return null;

@@ -20,6 +20,9 @@ const pretendard = localFont({
 import { Toaster } from "sonner";
 import Script from "next/script";
 
+const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID || "GTM-NFF46XTP";
+const isCapacitorBuild = process.env.BUILD_TARGET === "capacitor";
+
 export const viewport = {
   width: "device-width",
   initialScale: 1,
@@ -62,21 +65,15 @@ export default function RootLayout({
           rel="stylesheet"
           href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
         />
-        {/* Google Analytics 4 (NEXT_PUBLIC_GA_ID 설정 시에만 로드) */}
-        {process.env.NEXT_PUBLIC_GA_ID && (
-          <>
-            <Script
-              src={`https://www.googletagmanager.com/gtag/js?id=${process.env.NEXT_PUBLIC_GA_ID}`}
-              strategy="afterInteractive"
-            />
-            <Script
-              id="ga4-init"
-              strategy="afterInteractive"
-              dangerouslySetInnerHTML={{
-                __html: `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}window.gtag=gtag;gtag('js',new Date());gtag('config','${process.env.NEXT_PUBLIC_GA_ID}');`,
-              }}
-            />
-          </>
+        {/* Google Tag Manager (웹 빌드 전용 — 네이티브 앱 및 /admin 제외) */}
+        {!isCapacitorBuild && GTM_ID && (
+          <Script
+            id="gtm-init"
+            strategy="afterInteractive"
+            dangerouslySetInnerHTML={{
+              __html: `(function(w,d,s,l,i){if(w.Capacitor&&w.Capacitor.isNativePlatform&&w.Capacitor.isNativePlatform())return;if(w.location&&w.location.pathname&&w.location.pathname.indexOf('/admin')===0)return;w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;if(f&&f.parentNode){f.parentNode.insertBefore(j,f);}else{d.head.appendChild(j);}})(window,document,'script','dataLayer','${GTM_ID}');`,
+            }}
+          />
         )}
         {/* Inject Supabase Anon Key safely before other scripts load */}
         <Script
@@ -94,6 +91,16 @@ export default function RootLayout({
             "var(--font-pretendard), 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif",
         }}
       >
+        {!isCapacitorBuild && GTM_ID && (
+          <noscript>
+            <iframe
+              src={`https://www.googletagmanager.com/ns.html?id=${GTM_ID}`}
+              height="0"
+              width="0"
+              style={{ display: "none", visibility: "hidden" }}
+            />
+          </noscript>
+        )}
         <AuthProvider>
           <AnalyticsTracker />
           <MobileUXProvider>

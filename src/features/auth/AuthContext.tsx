@@ -180,13 +180,17 @@ export function AuthProvider({ children: providerChildren }: { children: React.R
                 if (error) throw error;
                 
                 if (data) {
-                    const childrenWithAge = data.map((child: any) => {
+                    type ChildRow = Omit<Child, 'age' | 'gender' | 'preferred_topics'> & {
+                        gender?: string | null;
+                        preferred_topics?: unknown;
+                    };
+                    const childrenWithAge = (data as ChildRow[]).map((child) => {
                         const age = calculateExactAge(child.birthdate);
                         return { 
                             ...child, 
                             age,
                             gender: child.gender || undefined,
-                            preferred_topics: Array.isArray(child.preferred_topics) ? child.preferred_topics : []
+                            preferred_topics: Array.isArray(child.preferred_topics) ? (child.preferred_topics as string[]) : []
                         };
                     });
                     setChildren(childrenWithAge);

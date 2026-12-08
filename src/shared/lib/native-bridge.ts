@@ -3,7 +3,7 @@
  * Capacitor 8 네이티브 앱 환경과의 원활한 통신 및 감지를 지원합니다.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 import { Browser } from '@capacitor/browser';
@@ -21,9 +21,17 @@ export type NativeMessageType =
   | 'CLOSE_APP'       // 앱 종료 (안드로이드 전용)
   | 'CONSOLE_LOG';    // 콘솔 로그
 
+export interface NativeMessageData {
+  title?: string;
+  text?: string;
+  message?: string;
+  url?: string;
+  type?: 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 'error';
+}
+
 export interface NativeMessage {
   type: NativeMessageType;
-  data?: unknown;
+  data?: NativeMessageData;
 }
 
 // --- Core Utilities ---
@@ -46,7 +54,7 @@ export const getNativePlatform = (): 'ios' | 'android' | undefined => {
 /**
  * 네이티브 기능 또는 브릿지 메시지를 실행합니다.
  */
-export const sendToNative = async (type: NativeMessageType, data?: any) => {
+export const sendToNative = async (type: NativeMessageType, data?: NativeMessageData) => {
   if (process.env.NODE_ENV === 'development') {
     console.log(`[NativeBridge] Event: ${type}`, data);
   }
@@ -96,17 +104,16 @@ export const sendToNative = async (type: NativeMessageType, data?: any) => {
 
 // --- React Hook ---
 
+const noopSubscribe = () => () => {};
+const getServerIsApp = () => false;
+const getServerPlatform = (): 'ios' | 'android' | undefined => undefined;
+
 /**
  * 앱 환경에 대응하기 위한 React Hook입니다.
  */
 export const useNativeBridge = () => {
-  const [isApp, setIsApp] = useState<boolean>(false);
-  const [platform, setPlatform] = useState<'ios' | 'android' | undefined>(undefined);
-
-  useEffect(() => {
-    setIsApp(isNativeApp());
-    setPlatform(getNativePlatform());
-  }, []);
+  const isApp = useSyncExternalStore(noopSubscribe, isNativeApp, getServerIsApp);
+  const platform = useSyncExternalStore(noopSubscribe, getNativePlatform, getServerPlatform);
 
   /**
    * 네이티브 공유 시트를 호출합니다.

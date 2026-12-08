@@ -12,14 +12,18 @@ export default function CookieConsentBanner({ variant }: CookieConsentBannerProp
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
+    let shouldShow = false;
     try {
       const saved = window.localStorage.getItem(CONSENT_STORAGE_KEY);
       if (!saved) {
-        setVisible(true);
+        shouldShow = true;
       }
     } catch {
-      setVisible(true);
+      shouldShow = true;
     }
+    if (!shouldShow) return;
+    const timer = setTimeout(() => setVisible(true), 0);
+    return () => clearTimeout(timer);
   }, []);
 
   const handleDecision = (decision: "accepted" | "declined") => {

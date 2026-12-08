@@ -1,6 +1,6 @@
 // API & Domain Contract Types for Book,ok Adult Book Concierge (/recommend)
 
-export type AgeGroup = "child" | "teen" | "20s" | "30s" | "40s" | "50s_plus";
+export type AgeGroup = "child" | "teen" | "20s" | "30s" | "40s" | "50s" | "60s_plus";
 
 export type PageRange = "0-200" | "201-350" | "351+" | "any";
 

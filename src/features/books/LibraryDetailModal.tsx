@@ -8,6 +8,7 @@ import { Browser } from "@capacitor/browser";
 import { Capacitor } from "@capacitor/core";
 import { Haptics, ImpactStyle } from "@capacitor/haptics";
 import { findSeoulLibrary, toSafeHttpUrl } from "@shared/lib/seoulLibraries";
+import { trackEvent } from "@shared/lib/analytics";
 
 export interface LibraryStatusDetail {
     libCode: string;
@@ -57,6 +58,10 @@ export default function LibraryDetailModal({
         const textToCopy = `[${status.libName}] 청구기호: ${status.callNumber} (${bookTitle})`;
         try {
             await navigator.clipboard.writeText(textToCopy);
+            trackEvent("library_outbound_click", {
+                action: "copy_call_number",
+                loan_status: isNotHeld ? "not_held" : isLoanable ? "loanable" : "checked_out",
+            });
             if (Capacitor.isNativePlatform()) {
                 await Haptics.impact({ style: ImpactStyle.Light }).catch(() => {});
             }
@@ -114,6 +119,11 @@ export default function LibraryDetailModal({
         // await 이전에 동기적으로 기본 동작을 막아야 앱에서 이중 이동이 발생하지 않음
         const isNative = Capacitor.isNativePlatform();
         if (isNative) e.preventDefault();
+
+        trackEvent("library_outbound_click", {
+            action: "homepage",
+            loan_status: isNotHeld ? "not_held" : isLoanable ? "loanable" : "checked_out",
+        });
 
         if (status.callNumber) {
             navigator.clipboard

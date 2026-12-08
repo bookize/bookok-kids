@@ -2,6 +2,13 @@
 // Calls FastAPI backend via Next.js same-origin /api/* rewrites,
 // or uses mock responses when NEXT_PUBLIC_API_MOCK !== 'false'.
 
+import { apiUrl } from "@shared/lib/api";
+import {
+  fromApiRecommendationResponse,
+  toApiFeedbackBody,
+  toApiRecommendationRequest,
+  toFormField,
+} from "./adapter";
 import { getMockLibraries, getMockRecommendations } from "./mock";
 import {
   ConciergeApiError,
@@ -11,7 +18,8 @@ import {
   type RecommendationResponse,
 } from "./types";
 
-const DEFAULT_TIMEOUT_MS = 15000;
+// First request of the day can be slow (Data4Library up to ~13s uncached + YES24 + LLM).
+const DEFAULT_TIMEOUT_MS = 45000;
 
 export function isConciergeMockMode(): boolean {
   return process.env.NEXT_PUBLIC_API_MOCK !== "false";
@@ -32,7 +40,7 @@ async function parseErrorResponse(res: Response): Promise<ConciergeApiError> {
       res.status,
       "invalid_input",
       msg || "입력한 조건을 다시 확인해 주세요.",
-      body.field
+      toFormField(body.field)
     );
   }
   if (res.status === 429) {
@@ -74,10 +82,10 @@ export async function fetchRecommendations(
   externalSignal?.addEventListener("abort", onAbort, { once: true });
 
   try {
-    const res = await fetch("/api/recommendations", {
+    const res = await fetch(apiUrl("/api/recommendations"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(toApiRecommendationRequest(payload)),
       signal: controller.signal,
     });
 
@@ -85,7 +93,7 @@ export async function fetchRecommendations(
       throw await parseErrorResponse(res);
     }
 
-    return (await res.json()) as RecommendationResponse;
+    return fromApiRecommendationResponse(await res.json());
   } catch (err) {
     if (err instanceof ConciergeApiError) {
       throw err;
@@ -126,7 +134,7 @@ export async function fetchBookLibraries(
   try {
     const params = new URLSearchParams({ region: regionCode });
     const res = await fetch(
-      `/api/books/${encodeURIComponent(isbn)}/libraries?${params.toString()}`,
+      apiUrl(`/api/books/${encodeURIComponent(isbn)}/libraries?${params.toString()}`),
       { signal: controller.signal }
     );
 
@@ -162,11 +170,14 @@ export async function submitFeedback(
     return "submitted";
   }
 
+  // BE stores one vote per book and no dislike reason, so the follow-up chip is not sent.
+  if (payload.reasonChip) return "ignored";
+
   try {
-    const res = await fetch("/api/feedback", {
+    const res = await fetch(apiUrl("/api/feedback"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(toApiFeedbackBody(payload)),
     });
 
     if (res.status === 204 || res.ok) return "submitted";

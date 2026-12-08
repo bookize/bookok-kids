@@ -12,6 +12,7 @@ import LiteracyPassageStep from "@widgets/solution/LiteracyPassageStep";
 import LiteracyQuizStep from "@widgets/solution/LiteracyQuizStep";
 import LiteracyWordQuizStep from "@widgets/solution/LiteracyWordQuizStep";
 import LoadingState from "@shared/ui/LoadingState";
+import { trackEvent } from "@shared/lib/analytics";
 
 const CONSULT_CONTEXT_KEY = "bookok_literacy_consult_context";
 
@@ -61,6 +62,12 @@ function LiteracyTestPageInner() {
     });
 
     const leave = () => {
+        if (test.step === "words" || test.step === "reading" || test.step === "quiz") {
+            trackEvent("literacy_abandon", {
+                abandoned_step: test.step,
+                grade: test.passage?.grade_level ?? targetGrade,
+            });
+        }
         clearLiteracyProgress();
         router.push("/solution?tab=literacy");
     };

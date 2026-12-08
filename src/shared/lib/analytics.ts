@@ -39,6 +39,9 @@ export function getServiceInfo(pathname: string): ServiceMeta | null {
     if (pathname.startsWith('/intro') || pathname.startsWith('/landing')) {
         return { key: 'landing', name: '온보딩 및 소개' };
     }
+    if (pathname.startsWith('/recommend')) {
+        return { key: 'concierge', name: 'AI 북 컨시어지' };
+    }
 
     return { key: 'other', name: '기타 페이지' };
 }
@@ -172,16 +175,281 @@ export async function recordServiceStay(
 
 
 // ---------------------------------------------------------------------------
-// 마케팅 이벤트 추적 (Google Analytics 4: NEXT_PUBLIC_GA_ID가 설정된 경우에만 전송)
+// GTM DataLayer & GA4 풀-퍼널 분석 엔진 (웹 전용, 아동 Privacy-First)
 // ---------------------------------------------------------------------------
-type GtagFn = (command: 'event', name: string, params?: Record<string, unknown>) => void;
+export type AppEnv = "production" | "preview" | "development";
+export type ViewMode = "landing" | "app";
+export type ChildAgeGroup = "none" | "infant" | "toddler" | "lower_elem" | "upper_elem";
+export type LoginMethod = "google" | "kakao" | "apple" | "email";
 
-export function trackEvent(name: string, params: Record<string, unknown> = {}): void {
-    if (typeof window === 'undefined') return;
+export interface UtmParams {
+    initial_utm_source?: string;
+    initial_utm_medium?: string;
+    initial_utm_campaign?: string;
+    initial_utm_content?: string;
+    initial_utm_term?: string;
+}
+
+export interface AnalyticsUserContext {
+    userId: string | null;
+    hasChildProfile: boolean;
+    childAgeGroup: ChildAgeGroup;
+    favoriteLibraryCount: number;
+}
+
+const UTM_STORAGE_KEY = "bookok_initial_utm";
+const PENDING_LOGIN_METHOD_KEY = "bookok_pending_login_method";
+const PII_BLOCKLIST = new Set([
+    "email",
+    "phone",
+    "name",
+    "child_name",
+    "nickname",
+    "birthdate",
+    "review_text",
+    "message",
+    "content",
+    "password",
+]);
+
+const userHashCache = new Map<string, string>();
+let lastUserContextSnapshot: string | null = null;
+
+declare global {
+    interface Window {
+        dataLayer?: Array<Record<string, unknown>>;
+    }
+}
+
+export function isWebTrackingAllowed(pathname?: string): boolean {
+    if (typeof window === "undefined") return false;
+    if (Capacitor.isNativePlatform()) return false;
+    const currentPath = pathname ?? window.location.pathname ?? "";
+    if (currentPath.startsWith("/admin")) return false;
+    return true;
+}
+
+export function getAppEnv(): AppEnv {
+    if (typeof window === "undefined") return "development";
+    const host = window.location.hostname.toLowerCase();
+    if (host === "bookok.kr" || host === "www.bookok.kr") {
+        return "production";
+    }
+    if (host === "localhost" || host === "127.0.0.1" || host.endsWith(".local")) {
+        return "development";
+    }
+    return "preview";
+}
+
+export function mapChildAgeGroup(child?: { age?: number; type?: string } | null): ChildAgeGroup {
+    if (!child) return "none";
+    const age = typeof child.age === "number" && Number.isFinite(child.age) ? child.age : null;
+    if (age !== null) {
+        if (age <= 4) return "infant";
+        if (age <= 7) return "toddler";
+        if (age <= 10) return "lower_elem";
+        return "upper_elem";
+    }
+    const type = child.type || "";
+    if (type.includes("영아")) return "infant";
+    if (type.includes("유아")) return "toddler";
+    if (type.includes("저학년")) return "lower_elem";
+    if (type.includes("고학년")) return "upper_elem";
+    return "none";
+}
+
+function fallbackHash64(input: string): string {
+    let h1 = 0x811c9dc5;
+    let h2 = 0x811c9dc5;
+    for (let i = 0; i < input.length; i++) {
+        const ch = input.charCodeAt(i);
+        h1 ^= ch;
+        h1 = Math.imul(h1, 0x01000193);
+        h2 ^= ch ^ (i & 0xff);
+        h2 = Math.imul(h2, 0x01000193);
+    }
+    const hex1 = (h1 >>> 0).toString(16).padStart(8, "0");
+    const hex2 = (h2 >>> 0).toString(16).padStart(8, "0");
+    return `bk_${(hex1 + hex2).repeat(2).slice(0, 32)}`;
+}
+
+export async function hashUserId(rawUserId: string): Promise<string> {
+    const cached = userHashCache.get(rawUserId);
+    if (cached) return cached;
+
+    let hashed: string;
     try {
-        const gtag = (window as unknown as { gtag?: GtagFn }).gtag;
-        gtag?.('event', name, { ...params, device_type: getDeviceType() });
+        if (typeof window !== "undefined" && window.crypto?.subtle) {
+            const encoded = new TextEncoder().encode(`bookok_uid_v1:${rawUserId}`);
+            const digest = await window.crypto.subtle.digest("SHA-256", encoded);
+            const hex = Array.from(new Uint8Array(digest))
+                .map((b) => b.toString(16).padStart(2, "0"))
+                .join("");
+            hashed = `bk_${hex.slice(0, 32)}`;
+        } else {
+            hashed = fallbackHash64(`bookok_uid_v1:${rawUserId}`);
+        }
+    } catch {
+        hashed = fallbackHash64(`bookok_uid_v1:${rawUserId}`);
+    }
+
+    userHashCache.set(rawUserId, hashed);
+    return hashed;
+}
+
+export function captureUtmParams(search?: string): void {
+    if (typeof window === "undefined") return;
+    try {
+        const existing = sessionStorage.getItem(UTM_STORAGE_KEY);
+        if (existing) return;
+
+        const queryStr = search !== undefined ? search : window.location.search;
+        const params = new URLSearchParams(queryStr.startsWith("?") ? queryStr : `?${queryStr}`);
+        const utm: UtmParams = {};
+        const source = params.get("utm_source");
+        const medium = params.get("utm_medium");
+        const campaign = params.get("utm_campaign");
+        const content = params.get("utm_content");
+        const term = params.get("utm_term");
+
+        if (source) utm.initial_utm_source = source.slice(0, 100);
+        if (medium) utm.initial_utm_medium = medium.slice(0, 100);
+        if (campaign) utm.initial_utm_campaign = campaign.slice(0, 100);
+        if (content) utm.initial_utm_content = content.slice(0, 100);
+        if (term) utm.initial_utm_term = term.slice(0, 100);
+
+        if (Object.keys(utm).length > 0) {
+            sessionStorage.setItem(UTM_STORAGE_KEY, JSON.stringify(utm));
+        }
+    } catch {
+        // sessionStorage 접근 불가 환경 무시
+    }
+}
+
+export function getStoredUtmParams(): UtmParams {
+    if (typeof window === "undefined") return {};
+    try {
+        const raw = sessionStorage.getItem(UTM_STORAGE_KEY);
+        if (!raw) return {};
+        const parsed = JSON.parse(raw) as UtmParams;
+        return parsed && typeof parsed === "object" ? parsed : {};
+    } catch {
+        return {};
+    }
+}
+
+export function sanitizeParams(params: Record<string, unknown> = {}): Record<string, unknown> {
+    const clean: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(params)) {
+        if (value === undefined) continue;
+        if (PII_BLOCKLIST.has(key.toLowerCase())) continue;
+        clean[key] = value;
+    }
+    return clean;
+}
+
+export function pushDataLayer(payload: Record<string, unknown>, pathname?: string): void {
+    if (!isWebTrackingAllowed(pathname)) return;
+    try {
+        const appEnv = getAppEnv();
+        const enriched: Record<string, unknown> = {
+            ...payload,
+            app_env: appEnv,
+            ...(appEnv !== "production" ? { debug_mode: true } : {}),
+        };
+        window.dataLayer = window.dataLayer || [];
+        window.dataLayer.push(enriched);
+        if (appEnv === "development") {
+            console.debug("[BookOk Analytics]", enriched);
+        }
     } catch {
         // 분석 실패는 사용자 경험에 영향을 주지 않는다
+    }
+}
+
+export async function setAnalyticsUserContext(ctx: AnalyticsUserContext): Promise<void> {
+    if (!isWebTrackingAllowed()) return;
+    try {
+        const hashedId = ctx.userId ? await hashUserId(ctx.userId) : undefined;
+        const userProperties = {
+            is_logged_in: Boolean(ctx.userId),
+            has_child_profile: ctx.hasChildProfile,
+            child_age_group: ctx.childAgeGroup,
+            favorite_library_count: Math.max(0, ctx.favoriteLibraryCount),
+            device_type: getDeviceType(),
+        };
+        const snapshot = JSON.stringify({ user_id: hashedId ?? null, user_properties: userProperties });
+        if (snapshot === lastUserContextSnapshot) return;
+        lastUserContextSnapshot = snapshot;
+
+        pushDataLayer({
+            event: "user_context_update",
+            ...(hashedId ? { user_id: hashedId } : { user_id: undefined }),
+            user_properties: userProperties,
+        });
+    } catch {
+        // Safe fail
+    }
+}
+
+export function trackVirtualPageView({
+    pathname,
+    search = "",
+    viewMode,
+}: {
+    pathname: string;
+    search?: string;
+    viewMode: ViewMode;
+}): void {
+    if (!isWebTrackingAllowed(pathname)) return;
+    captureUtmParams(search);
+    const service = getServiceInfo(pathname);
+    const cleanSearch = search.replace(/^\?/, "");
+    const pagePath = cleanSearch ? `${pathname}?${cleanSearch}` : pathname;
+    pushDataLayer(
+        {
+            event: "virtual_page_view",
+            page_path: pagePath,
+            page_location: window.location.href,
+            page_title: typeof document !== "undefined" ? document.title : "",
+            service_key: service?.key || "other",
+            view_mode: viewMode,
+            device_type: getDeviceType(),
+            ...getStoredUtmParams(),
+        },
+        pathname
+    );
+}
+
+export function trackEvent(name: string, params: Record<string, unknown> = {}): void {
+    if (!isWebTrackingAllowed()) return;
+    pushDataLayer({
+        event: name,
+        ...sanitizeParams(params),
+        device_type: getDeviceType(),
+        ...getStoredUtmParams(),
+    });
+}
+
+export function setPendingLoginMethod(method: LoginMethod): void {
+    if (typeof window === "undefined") return;
+    try {
+        sessionStorage.setItem(PENDING_LOGIN_METHOD_KEY, method);
+    } catch {
+        // Ignore storage errors
+    }
+}
+
+export function consumePendingLoginMethod(): LoginMethod | null {
+    if (typeof window === "undefined") return null;
+    try {
+        const method = sessionStorage.getItem(PENDING_LOGIN_METHOD_KEY) as LoginMethod | null;
+        if (method) {
+            sessionStorage.removeItem(PENDING_LOGIN_METHOD_KEY);
+            return method;
+        }
+        return null;
+    } catch {
+        return null;
     }
 }

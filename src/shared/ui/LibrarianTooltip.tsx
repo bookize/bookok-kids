@@ -20,9 +20,12 @@ export default function LibrarianTooltip() {
         } catch {
             return; // 저장소를 못 쓰는 환경에서는 매번 뜨지 않도록 표시하지 않음
         }
-        setVisible(true);
-        const timer = setTimeout(() => dismiss(), AUTO_HIDE_MS);
-        return () => clearTimeout(timer);
+        const showTimer = setTimeout(() => setVisible(true), 0);
+        const hideTimer = setTimeout(() => dismiss(), AUTO_HIDE_MS);
+        return () => {
+            clearTimeout(showTimer);
+            clearTimeout(hideTimer);
+        };
     }, []);
 
     if (!visible) return null;

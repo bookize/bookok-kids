@@ -16,6 +16,7 @@ import OptimizedImage from "@shared/ui/OptimizedImage";
 import { useLoginModal } from "@features/auth/LoginModalContext";
 import { Capacitor, PluginListenerHandle } from "@capacitor/core";
 import { Keyboard } from "@capacitor/keyboard";
+import { trackEvent } from "@shared/lib/analytics";
 
 
 
@@ -564,6 +565,11 @@ export function SolutionPageContent() {
         setReadingAnalysisLoading(true);
         setReadingAnalysisResult('');
         setAiKeywords([]);
+        trackEvent("reading_analysis_run", {
+            status: "start",
+            read_book_count: userReadBooks.length,
+            has_observations: Boolean(observations && Object.keys(observations).length > 0),
+        });
 
         try {
             // STEP 1: Enrich Book Data (Phase 2 - Data Enrichment)
@@ -734,10 +740,20 @@ export function SolutionPageContent() {
 
             setReadingAnalysisResult(resultData.summary);
             if (resultData.recommendationKeywords) setAiKeywords(resultData.recommendationKeywords);
+            trackEvent("reading_analysis_run", {
+                status: "complete",
+                read_book_count: userReadBooks.length,
+                has_observations: Boolean(observations && Object.keys(observations).length > 0),
+            });
 
         } catch (error) {
             console.error(error);
             setReadingAnalysisResult("오류가 발생했습니다.");
+            trackEvent("reading_analysis_run", {
+                status: "error",
+                read_book_count: userReadBooks.length,
+                has_observations: Boolean(observations && Object.keys(observations).length > 0),
+            });
         } finally {
             setReadingAnalysisLoading(false);
         }

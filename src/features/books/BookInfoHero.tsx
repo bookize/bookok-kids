@@ -44,7 +44,7 @@ export default function BookInfoHero({ book, loanState, isScrapped, isRead, onSc
 
                         {/* 소형 구매하기 버튼 (기존 상단 아이콘 위치에 콤팩트하게 배치) */}
                         {book.purchaseUrl && (
-                            <Yes24PurchaseButton url={book.purchaseUrl} variant="compact" />
+                            <Yes24PurchaseButton url={book.purchaseUrl} variant="compact" bookId={String(book.bookid || book.id)} />
                         )}
                     </div>
 

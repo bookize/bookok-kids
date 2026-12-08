@@ -53,7 +53,7 @@ export function createClient() {
             detectSessionInUrl: !Capacitor.isNativePlatform(),
             flowType: 'pkce',
             // Official no-op lock to prevent Web Lock deadlocks in mobile WebViews (Capacitor/iOS/Android)
-            lock: async (_name: string, _acquireTimeout: number, fn: () => Promise<any>) => {
+            lock: async <R>(_name: string, _acquireTimeout: number, fn: () => Promise<R>): Promise<R> => {
                 return await fn();
             },
         }

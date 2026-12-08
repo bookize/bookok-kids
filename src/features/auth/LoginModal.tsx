@@ -9,6 +9,7 @@ import { supabase, supabaseUrl } from "@shared/lib/supabase";
 import { toast } from "sonner";
 import { useNativeBridge } from "@shared/lib/native-bridge";
 import { useAuth } from "@features/auth/AuthContext";
+import { trackEvent, setPendingLoginMethod } from "@shared/lib/analytics";
 import { Capacitor } from "@capacitor/core";
 import { Browser } from "@capacitor/browser";
 import { SignInWithApple } from '@capacitor-community/apple-sign-in';
@@ -83,6 +84,7 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
     const handleOAuthLogin = async (provider: 'google' | 'kakao' | 'apple') => {
         try {
             vibrate();
+            trackEvent("login_attempt", { method: provider });
             if (typeof window !== 'undefined') {
                 localStorage.setItem('bookok_keep_logged_in', keepLoggedIn ? 'true' : 'false');
                 sessionStorage.setItem('bookok_session_active', 'true');
@@ -96,6 +98,9 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
                     ? 'com.bookok.kr://auth-callback'
                     : `${window.location.origin}/auth/callback?next=${encodeURIComponent(currentPath)}`;
 
+                if (!isNative) {
+                    setPendingLoginMethod('kakao');
+                }
                 const { data, error } = await supabase.auth.signInWithOAuth({
                     provider: 'kakao',
                     options: {
@@ -160,14 +165,15 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
                         toast.error('Apple 로그인 응답에 토큰이 없습니다.');
                         return;
                     }
-                } catch (err: any) {
-                    console.error('[Apple Login] Native error:', err?.message || err, JSON.stringify(err));
+                } catch (err: unknown) {
+                    const errObj = err as { message?: string; code?: string | number } | null;
+                    console.error('[Apple Login] Native error:', errObj?.message || err, JSON.stringify(err));
                     // User cancelled (error code 1001) - don't show error toast
-                    if (err?.message?.includes('1001') || err?.code === 1001) {
+                    if (errObj?.message?.includes('1001') || errObj?.code === 1001) {
                         console.log('[Apple Login] User cancelled');
                         return;
                     }
-                    toast.error('Apple 로그인에 실패했습니다: ' + (err?.message || '알 수 없는 오류'));
+                    toast.error('Apple 로그인에 실패했습니다: ' + (errObj?.message || '알 수 없는 오류'));
                     return;
                 }
             }
@@ -190,12 +196,13 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
                         },
                     });
 
-                    const idToken = (res.result as any)?.idToken || (res.result as any)?.token;
-                    const rawNonce = (res.result as any)?.nonce || (res.result as any)?.rawNonce;
+                    const resObj = res.result as { idToken?: string; token?: string; nonce?: string; rawNonce?: string } | undefined;
+                    const idToken = resObj?.idToken || resObj?.token;
+                    const rawNonce = resObj?.nonce || resObj?.rawNonce;
                     console.log('[Google Login] Native sign in success, hasToken:', !!idToken, 'hasNonce:', !!rawNonce);
 
                     if (idToken) {
-                        const signInOptions: any = {
+                        const signInOptions: { provider: 'google'; token: string; nonce?: string } = {
                             provider: 'google',
                             token: idToken,
                         };
@@ -221,14 +228,16 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
                         toast.error('Google 로그인 응답에 토큰이 없습니다.');
                         return;
                     }
-                } catch (err: any) {
-                    console.error('[Google Login] Native error:', err?.message || err, JSON.stringify(err));
-                    const errStr = String(err?.message || err);
+                } catch (err: unknown) {
+                    const errObj = err as { message?: string } | null;
+                    const errMessage = err instanceof Error ? err.message : errObj?.message;
+                    console.error('[Google Login] Native error:', errMessage || err, JSON.stringify(err));
+                    const errStr = String(errMessage || err);
                     if (errStr.includes('cancelled') || errStr.includes('1001') || errStr.includes('CANCELED')) {
                         console.log('[Google Login] User cancelled');
                         return;
                     }
-                    toast.error('Google 로그인 실패: ' + (err?.message || errStr));
+                    toast.error('Google 로그인 실패: ' + (errMessage || errStr));
                     return;
                 }
             }
@@ -238,6 +247,9 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
                 ? 'com.bookok.kr://auth-callback'
                 : `${window.location.origin}/auth/callback?next=${encodeURIComponent(currentPath)}`;
             
+            if (!isNative) {
+                setPendingLoginMethod(provider);
+            }
             const { data, error } = await supabase.auth.signInWithOAuth({
                 provider,
                 options: {
@@ -262,6 +274,7 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
         if (!userId.trim()) return toast.error("아이디 또는 이메일을 입력해주세요.");
         if (!password.trim()) return toast.error("비밀번호를 입력해주세요.");
 
+        trackEvent("login_attempt", { method: "email" });
         setIsLoading(true);
         // ID → Email conversion logic mirroring AuthPage
         const email = userId.includes('@') ? userId.trim() : `${userId.trim().toLowerCase()}@bookok.app`;
@@ -285,6 +298,7 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
                 
                 // Sync user state immediately to trigger global re-rendering
                 await syncUser(data.session);
+                trackEvent("login", { method: "email" });
                 
                 toast.success("로그인되었습니다.");
                 onClose();

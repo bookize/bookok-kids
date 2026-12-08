@@ -1,6 +1,6 @@
 import { KeyboardResize, KeyboardStyle } from '@capacitor/keyboard';
 
-const config: any = {
+const config: Record<string, unknown> = {
   appId: 'com.bookok.kr',
   appName: '북콕 키즈',
   webDir: 'out',
@@ -31,6 +31,6 @@ const config: any = {
   hooks: {
     postSync: "node scripts/fix-spm-path.js"
   }
-} as any;
+};
 
 export default config;

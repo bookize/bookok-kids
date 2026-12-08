@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, Lock } from "lucide-react";
 import Header from "@widgets/layout/Header";
@@ -9,6 +9,11 @@ import { supabase } from "@shared/lib/supabase";
 import { toast } from "sonner";
 import ChildSafetyBanner from "@shared/ui/ChildSafetyBanner";
 import ParentalGateModal from "@shared/ui/ParentalGateModal";
+import { trackEvent } from "@shared/lib/analytics";
+
+const noopSubscribe = () => () => {};
+const getSocialEnabledSnapshot = () => localStorage.getItem('bookok_parental_social_enabled') !== 'false';
+const getSocialEnabledServerSnapshot = () => true;
 
 export default function WritePage() {
     const router = useRouter();
@@ -22,17 +27,12 @@ export default function WritePage() {
     const [loading, setLoading] = useState(false);
 
     // Parental Controls & Adult Verification State
-    const [isSocialEnabled, setIsSocialEnabled] = useState(true);
+    const isSocialEnabled = useSyncExternalStore(
+        noopSubscribe,
+        getSocialEnabledSnapshot,
+        getSocialEnabledServerSnapshot
+    );
     const [showParentalGate, setShowParentalGate] = useState(false);
-
-    useEffect(() => {
-        if (typeof window !== 'undefined') {
-            const saved = localStorage.getItem('bookok_parental_social_enabled');
-            if (saved !== null) {
-                setIsSocialEnabled(saved === 'true');
-            }
-        }
-    }, []);
 
     const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -95,6 +95,10 @@ export default function WritePage() {
             toast.error('글 작성 실패: ' + error.message);
             setLoading(false);
         } else {
+            trackEvent("community_post_create", {
+                category,
+                has_image: Boolean(imageUrl),
+            });
             toast.success('글이 등록되었습니다.');
             router.push('/community');
         }

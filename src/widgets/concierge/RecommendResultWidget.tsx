@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -37,6 +37,7 @@ import {
 } from "@features/results/ResultStateViews";
 import ShareResultSheet from "@features/results/ShareResultSheet";
 import { useConcierge } from "./ConciergeContext";
+import { trackEvent } from "@shared/lib/analytics";
 
 type PreviewMode =
   | "auto"
@@ -186,6 +187,7 @@ export default function RecommendResultWidget() {
   }, [activeIsbn, effectiveState.response]);
 
   const handleOpenMap = (book: RecommendedBookItem) => {
+    trackEvent("concierge_library_map_open", { book_id: book.isbn });
     const params = new URLSearchParams(searchParams?.toString() || "");
     params.set("isbn", book.isbn);
     params.set("tab", "library");
@@ -214,6 +216,7 @@ export default function RecommendResultWidget() {
   };
 
   const handleApplyRelax = (suggestion: RelaxSuggestion) => {
+    trackEvent("concierge_relax_apply", { source: "result_bar" });
     if (activePreview !== "auto") {
       setLocalPreview("auto");
     }
@@ -234,6 +237,34 @@ export default function RecommendResultWidget() {
 
   const response = effectiveState.response;
   const hasBooks = Boolean(response && response.recommendations.length > 0);
+  const lastTrackedResultRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (effectiveState.loading) return;
+    if (activePreview !== "auto") return;
+
+    let status: "ready" | "degraded" | "empty" | "crisis" | "error" | null = null;
+    if (effectiveState.error) {
+      status = "error";
+    } else if (response) {
+      if (response.crisisFlag) status = "crisis";
+      else if (response.recommendations.length === 0) status = "empty";
+      else if (!response.concernApplied) status = "degraded";
+      else status = "ready";
+    }
+    if (!status) return;
+
+    const dedupKey = `${response?.requestId || "none"}:${status}:${effectiveState.error?.code || ""}`;
+    if (lastTrackedResultRef.current === dedupKey) return;
+    lastTrackedResultRef.current = dedupKey;
+
+    trackEvent("concierge_result_view", {
+      status,
+      book_count: response?.recommendations.length ?? 0,
+      is_shared_view: isSharedView,
+      ...(effectiveState.error?.code ? { error_code: effectiveState.error.code } : {}),
+    });
+  }, [effectiveState.loading, effectiveState.error, response, activePreview, isSharedView]);
 
   return (
     <div className="min-h-[calc(100vh-68px)] bg-[#FDFDFD] pb-20">
@@ -405,13 +436,18 @@ export default function RecommendResultWidget() {
                     book={book}
                     isNearMatch={Boolean(response.isNearMatch)}
                     onOpenLibraryMap={handleOpenMap}
-                    onOutboundClick={(target) =>
+                    onOutboundClick={(target) => {
+                      trackEvent("concierge_outbound_click", {
+                        target,
+                        book_id: book.isbn,
+                        source: "card",
+                      });
                       trackOutboundClick({
                         requestId: response.requestId,
                         isbn: book.isbn,
                         target,
-                      })
-                    }
+                      });
+                    }}
                     feedbackSlot={
                       !isSharedView ? (
                         <FeedbackButtons
@@ -475,6 +511,11 @@ export default function RecommendResultWidget() {
         onClose={handleCloseMap}
         onOutboundClick={(target, libName) => {
           if (!selectedBookForMap) return;
+          trackEvent("concierge_outbound_click", {
+            target,
+            book_id: selectedBookForMap.isbn,
+            source: "map_modal",
+          });
           trackOutboundClick({
             requestId: response?.requestId,
             isbn: selectedBookForMap.isbn,

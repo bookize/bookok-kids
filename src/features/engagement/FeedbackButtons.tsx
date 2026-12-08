@@ -4,6 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { submitFeedback } from "@shared/api/recommendClient";
 import type { FeedbackValue } from "@shared/api/types";
+import { trackEvent } from "@shared/lib/analytics";
 
 const FEEDBACK_OPTIONS: Array<{ value: FeedbackValue; label: string }> = [
   { value: "like", label: "딱 내 얘기예요" },
@@ -45,6 +46,10 @@ export default function FeedbackButtons({
       });
 
       if (result === "submitted" || result === "already_submitted") {
+        trackEvent("concierge_feedback", {
+          book_id: isbn,
+          feedback: value,
+        });
         onFeedbackLocked(value);
         toast.success("피드백이 기록됐어요. 추천 개선에 활용할게요");
       }
@@ -58,6 +63,11 @@ export default function FeedbackButtons({
   const handleSelectDislikeReason = (reason: string) => {
     if (selectedDislikeReason) return;
     setSelectedDislikeReason(reason);
+    trackEvent("concierge_feedback", {
+      book_id: isbn,
+      feedback: "dislike",
+      reason_chip: reason,
+    });
     void submitFeedback({
       requestId,
       isbn,

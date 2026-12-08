@@ -18,6 +18,7 @@ import ParentalGateModal from "@shared/ui/ParentalGateModal";
 import KoreanDatePicker from "@shared/ui/KoreanDatePicker";
 import { Haptics, ImpactStyle } from "@capacitor/haptics";
 import { Capacitor } from "@capacitor/core";
+import { trackEvent, mapChildAgeGroup } from "@shared/lib/analytics";
 
 
 export default function MyPage() {
@@ -229,6 +230,10 @@ export default function MyPage() {
                 
             if (error) throw error;
             
+            trackEvent("favorite_library_add", {
+                library_count: updatedLibs.length,
+                region_code: selectedRegion || "unknown",
+            });
             await refreshProfile();
             toast.success(`${lib.libName}이(가) 등록되었습니다.`);
             setIsAddingLibrary(false);
@@ -467,6 +472,11 @@ export default function MyPage() {
                     if (data) {
                         const birthYear = new Date(data.birthdate).getFullYear();
                         const age = new Date().getFullYear() - birthYear;
+                        trackEvent("child_profile_create", {
+                            child_age_group: mapChildAgeGroup({ age, type: newChildType }),
+                            topic_count: 0,
+                            source: "mypage",
+                        });
                         setActiveChild({ ...data, age });
                     }
                 }

@@ -49,8 +49,10 @@ export default function KoreanDatePicker({
 
     const containerRef = useRef<HTMLDivElement>(null);
 
-    // Sync state when `value` prop changes
-    useEffect(() => {
+    // Sync state when `value` prop changes (render-time previous-prop comparison)
+    const [prevValue, setPrevValue] = useState(value);
+    if (value !== prevValue) {
+        setPrevValue(value);
         const p = parseValue(value);
         setSelectedYear(p.year);
         setSelectedMonth(p.month);
@@ -59,7 +61,7 @@ export default function KoreanDatePicker({
             setViewYear(parseInt(p.year, 10));
             setViewMonth(parseInt(p.month, 10));
         }
-    }, [value]);
+    }
 
     // Close calendar on click outside
     useEffect(() => {

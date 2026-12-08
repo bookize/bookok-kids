@@ -12,6 +12,7 @@ import Sidebar from "@widgets/layout/Sidebar";
 import { useAuth } from "@features/auth/AuthContext";
 import { supabase, supabaseUrl, supabaseAnonKey } from "@shared/lib/supabase";
 import Yes24Attribution from "@features/books/Yes24Attribution";
+import { trackEvent } from "@shared/lib/analytics";
 
 export default function SearchPage() {
     return (
@@ -80,6 +81,11 @@ function SearchContent() {
                 throw new Error(`HTTP error! status: ${response.status}`);
             }
             const data = await response.json();
+            trackEvent("book_search", {
+                search_term: query.trim().slice(0, 60),
+                result_count: data.totalResults || 0,
+                page_num: page,
+            });
             if (data.item) {
                 setTotalResults(data.totalResults || 0);
                 setSearchResults(data.item.map(toBook));

@@ -3,25 +3,107 @@
 import { useEffect, useRef, useCallback } from "react";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@features/auth/AuthContext";
-import { getServiceInfo, touchSession, recordServiceStay, ServiceMeta } from "@shared/lib/analytics";
+import {
+    getServiceInfo,
+    touchSession,
+    recordServiceStay,
+    ServiceMeta,
+    ViewMode,
+    mapChildAgeGroup,
+    setAnalyticsUserContext,
+    trackVirtualPageView,
+    trackEvent,
+    consumePendingLoginMethod,
+} from "@shared/lib/analytics";
+import { isDesktopAppPath } from "@widgets/landing/DesktopLandingGate";
 import { App } from "@capacitor/app";
 import { Capacitor, PluginListenerHandle } from "@capacitor/core";
 
+function resolveViewMode(pathname: string): ViewMode {
+    const clean = (pathname || "/").replace(/\/+$/, "") || "/";
+    if (clean === "/landing" || clean.startsWith("/landing/") || clean === "/intro" || clean.startsWith("/intro/")) {
+        return "landing";
+    }
+    if (
+        clean === "/auth" ||
+        clean.startsWith("/auth/") ||
+        clean === "/admin" ||
+        clean.startsWith("/admin/") ||
+        clean === "/recommend" ||
+        clean.startsWith("/recommend/")
+    ) {
+        return "app";
+    }
+    if (typeof window !== "undefined") {
+        const isDesktop = window.matchMedia("(min-width: 1024px)").matches;
+        if (isDesktop && !Capacitor.isNativePlatform() && !isDesktopAppPath(pathname)) {
+            return "landing";
+        }
+    }
+    return "app";
+}
+
 export default function AnalyticsTracker() {
     const pathname = usePathname();
-    const { user } = useAuth();
+    const { user, userProfile, children, activeChild, isInitialized } = useAuth();
 
     const currentPathRef = useRef<string>(pathname);
     const currentServiceRef = useRef<ServiceMeta | null>(getServiceInfo(pathname));
-    const enterTimestampRef = useRef<number>(Date.now());
+    const enterTimestampRef = useRef<number>(0);
     const isVisibleRef = useRef<boolean>(true);
     const userIdRef = useRef<string | null>(user?.id || null);
+    const lastTrackedUrlRef = useRef<string | null>(null);
+
+    // Initialize enter timestamp outside render for React purity
+    useEffect(() => {
+        enterTimestampRef.current = Date.now();
+    }, []);
 
     // Sync user id ref
     useEffect(() => {
         userIdRef.current = user?.id || null;
         touchSession(userIdRef.current);
     }, [user?.id]);
+
+    // Sync GTM user context & handle pending OAuth login/sign_up completion
+    useEffect(() => {
+        if (!isInitialized) return;
+
+        const favLibsCount = Array.isArray(userProfile?.favorite_libraries)
+            ? userProfile.favorite_libraries.length
+            : 0;
+
+        void setAnalyticsUserContext({
+            userId: user?.id || null,
+            hasChildProfile: children.length > 0,
+            childAgeGroup: mapChildAgeGroup(activeChild ?? children[0] ?? null),
+            favoriteLibraryCount: favLibsCount,
+        });
+
+        if (user?.id) {
+            const pendingMethod = consumePendingLoginMethod();
+            if (pendingMethod) {
+                const createdAtMs = user.created_at ? Date.parse(user.created_at) : NaN;
+                const isNewUser = Number.isFinite(createdAtMs) && Date.now() - createdAtMs <= 120_000;
+                trackEvent(isNewUser ? "sign_up" : "login", { method: pendingMethod });
+            }
+        }
+    }, [isInitialized, user?.id, user?.created_at, userProfile?.favorite_libraries, children, activeChild]);
+
+    // SPA 가상 페이지뷰 전송 (Static Export 호환을 위해 window.location.search 직접 참조)
+    useEffect(() => {
+        if (typeof window === "undefined") return;
+        const search = window.location.search.replace(/^\?/, "");
+        const fullKey = `${pathname}?${search}`;
+        if (lastTrackedUrlRef.current === fullKey) return;
+        lastTrackedUrlRef.current = fullKey;
+
+        trackVirtualPageView({
+            pathname,
+            search,
+            viewMode: resolveViewMode(pathname),
+        });
+    }, [pathname]);
 
     // Flush current service stay time
     const flushStayTime = useCallback(() => {
@@ -30,7 +112,7 @@ export default function AnalyticsTracker() {
         const path = currentPathRef.current;
         const enterTime = enterTimestampRef.current;
 
-        if (!service || !isVisibleRef.current) {
+        if (!service || !isVisibleRef.current || enterTime === 0) {
             enterTimestampRef.current = now;
             return;
         }

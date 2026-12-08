@@ -6,6 +6,7 @@ import RecommendForm from "@features/recommend-form/RecommendForm";
 import type { RecommendationRequest } from "@shared/api/types";
 import { useConcierge } from "./ConciergeContext";
 import CookieConsentBanner from "./CookieConsentBanner";
+import { trackEvent } from "@shared/lib/analytics";
 
 export default function RecommendOnboardingWidget() {
   const router = useRouter();
@@ -20,6 +21,12 @@ export default function RecommendOnboardingWidget() {
   } = useConcierge();
 
   const handleSubmit = async (request: RecommendationRequest) => {
+    trackEvent("concierge_submit", {
+      age_group: request.ageGroup,
+      page_range: request.pageRange,
+      category_count: request.categories.length,
+      is_edit: isEditing,
+    });
     const promise = submitRecommendation(request);
     router.push("/recommend/result");
     const res = await promise;

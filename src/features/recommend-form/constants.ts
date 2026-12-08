@@ -13,7 +13,8 @@ export const AGE_GROUPS: AgeGroupOption[] = [
   { value: "20s", label: "20대" },
   { value: "30s", label: "30대" },
   { value: "40s", label: "40대" },
-  { value: "50s_plus", label: "50대 이상" },
+  { value: "50s", label: "50대" },
+  { value: "60s_plus", label: "60대 이상" },
 ];
 
 export interface PageRangeOption {
@@ -32,23 +33,22 @@ export const PAGE_RANGES: PageRangeOption[] = [
 export interface CategoryOption {
   id: string;
   label: string;
-  /** Optional KDC main class hint for backend adapter mapping */
-  kdcCode: string;
 }
 
+// category id → KDC mapping lives in @shared/api/adapter (CATEGORY_KDC).
 export const CATEGORIES: CategoryOption[] = [
-  { id: "novel", label: "소설", kdcCode: "8" },
-  { id: "essay", label: "시·에세이", kdcCode: "8" },
-  { id: "humanities", label: "인문", kdcCode: "1" },
-  { id: "history", label: "역사·문화", kdcCode: "9" },
-  { id: "society", label: "사회·정치", kdcCode: "3" },
-  { id: "economy", label: "경제·경영", kdcCode: "3" },
-  { id: "self_dev", label: "자기계발", kdcCode: "1" },
-  { id: "psychology", label: "심리", kdcCode: "1" },
-  { id: "science", label: "과학", kdcCode: "4" },
-  { id: "it", label: "IT·컴퓨터", kdcCode: "5" },
-  { id: "art", label: "예술·취미", kdcCode: "6" },
-  { id: "health", label: "건강·육아", kdcCode: "5" },
+  { id: "novel", label: "소설" },
+  { id: "essay", label: "시·에세이" },
+  { id: "humanities", label: "인문" },
+  { id: "history", label: "역사·문화" },
+  { id: "society", label: "사회·정치" },
+  { id: "economy", label: "경제·경영" },
+  { id: "self_dev", label: "자기계발" },
+  { id: "psychology", label: "심리" },
+  { id: "science", label: "과학" },
+  { id: "it", label: "IT·컴퓨터" },
+  { id: "art", label: "예술·취미" },
+  { id: "health", label: "건강·육아" },
 ];
 
 export const EXAMPLE_CONCERNS: string[] = [

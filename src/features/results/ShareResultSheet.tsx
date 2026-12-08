@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Check, Copy, Lock, Share2, X } from "lucide-react";
 import { toast } from "sonner";
 import type { RecommendedBookItem } from "@shared/api/types";
+import { trackEvent } from "@shared/lib/analytics";
 
 interface ShareResultSheetProps {
   open: boolean;
@@ -58,6 +59,11 @@ export default function ShareResultSheet({
     const url = buildShareUrl();
     try {
       await navigator.clipboard.writeText(url);
+      trackEvent("concierge_share", {
+        method: "copy",
+        book_count: books.length,
+        expose_concern: exposeConcern,
+      });
       setCopied(true);
       toast.success("공유 링크를 복사했어요!");
       setTimeout(() => setCopied(false), 2000);
@@ -74,6 +80,11 @@ export default function ShareResultSheet({
           title: "Book,ok AI 북 컨시어지 추천 결과",
           text: `나를 위한 맞춤 추천 도서 Top ${books.length}을 확인해 보세요!`,
           url,
+        });
+        trackEvent("concierge_share", {
+          method: "native_share",
+          book_count: books.length,
+          expose_concern: exposeConcern,
         });
       } catch {
         // User cancelled share sheet

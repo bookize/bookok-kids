@@ -281,6 +281,12 @@ export function useLiteracyTest({ activeChild, targetGrade, ready, onLoadFailed 
     const handleWordNext = () => setWordIdx((i) => Math.min(i + 1, wordQuestions.length));
 
     const handleWordsDone = () => {
+        trackEvent("literacy_step_complete", {
+            step: "words",
+            grade: passage?.grade_level ?? targetGrade,
+            word_correct_count: wordStats.correct,
+            word_total_count: wordQuestions.length,
+        });
         setStep("reading");
         window.scrollTo({ top: 0, behavior: "smooth" });
     };
@@ -294,6 +300,11 @@ export function useLiteracyTest({ activeChild, targetGrade, ready, onLoadFailed 
             toast.info("지문을 조금만 더 꼼꼼히 읽고 문제를 풀어볼까요? 한 번 더 누르면 문제로 넘어갑니다.");
             return;
         }
+        trackEvent("literacy_step_complete", {
+            step: "reading",
+            grade: passage?.grade_level ?? targetGrade,
+            reading_seconds: readingSeconds,
+        });
         setStep("quiz");
         window.scrollTo({ top: 0, behavior: "smooth" });
     };
@@ -351,6 +362,10 @@ export function useLiteracyTest({ activeChild, targetGrade, ready, onLoadFailed 
                 grade: result.grade_level,
                 logged_in: !!activeChild,
                 saved: !!result.saved,
+                total_score: result.total_bli_score,
+                bli_tier: result.bli_tier,
+                weakest_area: result.weakest_area,
+                reading_seconds: Math.max(readingSeconds, 8),
             });
             setAssessmentResult(result);
             setStep("report");

@@ -5,6 +5,7 @@ import { ExternalLink } from "lucide-react";
 import { Browser } from "@capacitor/browser";
 import { Capacitor } from "@capacitor/core";
 import ParentalGateModal from "@shared/ui/ParentalGateModal";
+import { trackEvent } from "@shared/lib/analytics";
 
 const GATE_SESSION_KEY = "bookok_purchase_gate_ok";
 
@@ -13,6 +14,7 @@ interface Yes24PurchaseButtonProps {
     url?: string;
     className?: string;
     variant?: "compact" | "full";
+    bookId?: string;
 }
 
 const gatePassedThisSession = () => {
@@ -23,12 +25,17 @@ const gatePassedThisSession = () => {
  * 예스24 상품 상세페이지로 이동하는 구매 버튼.
  * 네이티브 앱(어린이 대상 스토어 정책)에서는 외부 쇼핑몰로 나가기 전에 보호자 확인을 한 번 거칩니다.
  */
-export default function Yes24PurchaseButton({ url, className = "", variant = "compact" }: Yes24PurchaseButtonProps) {
+export default function Yes24PurchaseButton({ url, className = "", variant = "compact", bookId }: Yes24PurchaseButtonProps) {
     const [gateOpen, setGateOpen] = useState(false);
 
     if (!url) return null;
 
     const openStore = async () => {
+        trackEvent("affiliate_purchase_click", {
+            partner: "yes24",
+            variant,
+            ...(bookId ? { book_id: bookId } : {}),
+        });
         if (Capacitor.isNativePlatform()) {
             await Browser.open({ url });
         } else {

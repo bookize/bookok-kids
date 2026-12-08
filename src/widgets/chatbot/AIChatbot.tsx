@@ -7,14 +7,23 @@ import { useAuth } from "@features/auth/AuthContext";
 import { useLoginModal } from "@features/auth/LoginModalContext";
 import { renderSafeMarkdown } from "@shared/lib/renderSafeMarkdown";
 import { Haptics, ImpactStyle } from "@capacitor/haptics";
-import { Capacitor } from "@capacitor/core";
+import { Capacitor, type PluginListenerHandle } from "@capacitor/core";
 import { supabaseUrl, supabaseAnonKey } from "@shared/lib/supabase";
 import { safeFetch } from "@shared/lib/api";
+import { trackEvent } from "@shared/lib/analytics";
+
+interface ChatBookItem {
+    id?: string | number;
+    bookid?: string | number;
+    cover_url?: string;
+    title?: string;
+    author?: string;
+}
 
 interface Message {
     role: "user" | "assistant" | "system";
     content: string;
-    books?: any[];
+    books?: ChatBookItem[];
 }
 
 export default function AIChatbot() {
@@ -41,8 +50,8 @@ export default function AIChatbot() {
         if (!isChatOpen || typeof window === 'undefined') return;
 
         let active = true;
-        let showListener: any = null;
-        let hideListener: any = null;
+        let showListener: Promise<PluginListenerHandle> | null = null;
+        let hideListener: Promise<PluginListenerHandle> | null = null;
 
         if (Capacitor.isNativePlatform()) {
             import('@capacitor/keyboard').then(({ Keyboard }) => {
@@ -75,8 +84,8 @@ export default function AIChatbot() {
 
         return () => {
             active = false;
-            if (showListener) showListener.then((l: any) => l.remove());
-            if (hideListener) hideListener.then((l: any) => l.remove());
+            if (showListener) showListener.then((l) => l.remove());
+            if (hideListener) hideListener.then((l) => l.remove());
         };
     }, [isChatOpen]);
 
@@ -91,6 +100,10 @@ export default function AIChatbot() {
         setMessages(prev => [...prev, userMessage]);
         setInput("");
         setIsLoading(true);
+        trackEvent("ai_chat_send", {
+            chat_mode: "floating",
+            has_active_child: false,
+        });
 
         try {
             const response = await safeFetch(`${supabaseUrl}/functions/v1/chat`, {
@@ -115,7 +128,7 @@ export default function AIChatbot() {
             };
 
             setMessages(prev => [...prev, botMessage]);
-        } catch (error: any) {
+        } catch (error: unknown) {
             console.error("AI Chatbot Native Fetch Error:", error);
             setMessages(prev => [...prev, { role: "assistant", content: "죄송해요, 잠시 문제가 발생했어요. 다시 시도해주시겠어요?" }]);
         } finally {
@@ -196,7 +209,7 @@ export default function AIChatbot() {
                                 </div>
                                 {msg.books && msg.books.length > 0 && (
                                     <div className="flex gap-2 overflow-x-auto py-1 px-1 scrollbar-hide my-1">
-                                        {msg.books.map((b: any, bIdx: number) => (
+                                        {msg.books.map((b, bIdx) => (
                                             <a
                                                 key={bIdx}
                                                 href={`/book?id=${b.id || b.bookid}`}

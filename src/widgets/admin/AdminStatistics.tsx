@@ -7,7 +7,7 @@ import {
     Smartphone, Calendar, RefreshCw, BarChart3, 
     PieChart as PieIcon, Activity, Sparkles, 
     BookOpen, MessageSquare, Bot, Home, Search, 
-    User, Laptop
+    User, Laptop, type LucideIcon
 } from "lucide-react";
 import {
     ResponsiveContainer, AreaChart, Area,
@@ -65,7 +65,7 @@ interface AnalyticsData {
     device_stats: DeviceStat[];
 }
 
-const SERVICE_ICONS: Record<string, any> = {
+const SERVICE_ICONS: Record<string, LucideIcon> = {
     chat: Bot,
     book: BookOpen,
     solution: Sparkles,
@@ -119,7 +119,7 @@ function formatDurationShort(totalSeconds: number): string {
 }
 
 // 디바이스 라벨 변환
-function formatDeviceName(type: string): { name: string; icon: any } {
+function formatDeviceName(type: string): { name: string; icon: LucideIcon } {
     switch (type) {
         case 'ios':
             return { name: 'iOS 앱', icon: Smartphone };
@@ -421,9 +421,9 @@ export default function AdminStatistics() {
                                             ))}
                                         </Pie>
                                         <Tooltip
-                                            formatter={(value: any, name: any, item: any) => [
-                                                `${formatDuration(Number(value))} (${item.payload.share}%)`,
-                                                name
+                                            formatter={(value, name, item) => [
+                                                `${formatDuration(Number(value ?? 0))} (${(item?.payload as { share?: number } | undefined)?.share ?? 0}%)`,
+                                                String(name ?? '')
                                             ]}
                                             contentStyle={{
                                                 backgroundColor: 'rgba(255, 255, 255, 0.95)',
@@ -466,8 +466,8 @@ export default function AdminStatistics() {
                                         />
                                         <YAxis tick={{ fontSize: 11, fontWeight: 700, fill: '#94a3b8' }} />
                                         <Tooltip
-                                            formatter={(val: any, name: any) => [
-                                                name === 'unique_users' ? `${val}명` : `${val}회`,
+                                            formatter={(val, name) => [
+                                                name === 'unique_users' ? `${val ?? 0}명` : `${val ?? 0}회`,
                                                 name === 'unique_users' ? '고유 이용자수' : '총 방문수'
                                             ]}
                                             contentStyle={{
@@ -621,8 +621,8 @@ export default function AdminStatistics() {
                                     <XAxis dataKey="date" tick={{ fontSize: 11, fontWeight: 700, fill: '#64748b' }} />
                                     <YAxis tick={{ fontSize: 11, fontWeight: 700, fill: '#94a3b8' }} />
                                     <Tooltip
-                                        formatter={(val: any, name: any) => [
-                                            name === 'totalMinutes' ? `${val}분` : `${val}회`,
+                                        formatter={(val, name) => [
+                                            name === 'totalMinutes' ? `${val ?? 0}분` : `${val ?? 0}회`,
                                             name === 'totalMinutes' ? '총 체류시간' : '세션 수'
                                         ]}
                                         contentStyle={{
@@ -716,8 +716,8 @@ export default function AdminStatistics() {
                                 <XAxis dataKey="hour" tick={{ fontSize: 10, fontWeight: 700, fill: '#64748b' }} interval={1} />
                                 <YAxis tick={{ fontSize: 10, fontWeight: 700, fill: '#94a3b8' }} />
                                 <Tooltip
-                                    formatter={(val: any, name: any) => [
-                                        name === 'sessions' ? `${val}회` : `${val}분`,
+                                    formatter={(val, name) => [
+                                        name === 'sessions' ? `${val ?? 0}회` : `${val ?? 0}분`,
                                         name === 'sessions' ? '접속 세션 수' : '체류시간'
                                     ]}
                                     contentStyle={{

@@ -6,6 +6,7 @@ import Link from "next/link";
 import Yes24Attribution from "@features/books/Yes24Attribution";
 import { useLoginModal } from "@features/auth/LoginModalContext";
 import QuickLiteracyTrialWidget from "@widgets/solution/QuickLiteracyTrialWidget";
+import { trackEvent } from "@shared/lib/analytics";
 import { 
   Check, 
   CheckCircle2, 
@@ -100,7 +101,10 @@ export default function LandingPage() {
           {/* Start CTA */}
           <div className="flex items-center gap-3">
             <button 
-              onClick={openLoginModal} 
+              onClick={() => {
+                trackEvent("landing_cta_click", { cta_location: "header", cta_label: "start" });
+                openLoginModal();
+              }}
               className="px-5 py-2.5 rounded-full bg-[#01C54F] text-white font-bold text-sm hover:bg-[#00b046] transition-all hover:scale-105 shadow-md shadow-[#01C54F]/20 cursor-pointer"
             >
               시작하기
@@ -135,14 +139,20 @@ export default function LandingPage() {
 
             <div className="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start pt-4">
               <button
-                onClick={() => scrollToSection("offer")}
+                onClick={() => {
+                  trackEvent("landing_cta_click", { cta_location: "hero_primary", cta_label: "free_6m_benefit" });
+                  scrollToSection("offer");
+                }}
                 className="px-8 py-4 bg-[#01C54F] text-white rounded-full font-bold text-base sm:text-lg hover:bg-[#00b046] transition-all hover:scale-105 shadow-lg shadow-[#01C54F]/30 flex items-center justify-center gap-2 group cursor-pointer"
               >
                 6개월 무료 혜택 받기
                 <ArrowRight size={20} className="group-hover:translate-x-1 transition-transform" />
               </button>
               <button
-                onClick={() => scrollToSection("features")}
+                onClick={() => {
+                  trackEvent("landing_cta_click", { cta_location: "hero_secondary", cta_label: "learn_more" });
+                  scrollToSection("features");
+                }}
                 className="px-8 py-4 bg-gray-50 hover:bg-gray-100 text-gray-700 border border-gray-200 rounded-full font-bold text-base sm:text-lg transition-all hover:scale-105 flex items-center justify-center cursor-pointer"
               >
                 서비스 더 알아보기
@@ -503,7 +513,10 @@ export default function LandingPage() {
               {/* Conversion Button */}
               <div className="pt-4">
                 <button
-                  onClick={openLoginModal}
+                  onClick={() => {
+                    trackEvent("landing_cta_click", { cta_location: "offer", cta_label: "offer_start" });
+                    openLoginModal();
+                  }}
                   className="w-full sm:w-auto px-8 sm:px-12 py-5 bg-[#01C54F] text-white rounded-full font-bold text-lg sm:text-xl hover:bg-[#00b046] transition-all hover:scale-105 shadow-xl shadow-[#01C54F]/30 cursor-pointer animate-pulse"
                 >
                   6개월 무료 혜택 받고 시작하기
@@ -536,6 +549,7 @@ export default function LandingPage() {
               href={PLAY_STORE_URL}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={() => trackEvent("app_download_click", { store: "google_play", location: "landing_download" })}
               className="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-7 py-4 rounded-2xl bg-[#101828] text-white font-bold hover:bg-black transition-all hover:scale-[1.03] shadow-lg"
             >
               <span className="text-xs font-medium text-gray-300">Android</span>
@@ -546,6 +560,7 @@ export default function LandingPage() {
                 href={APP_STORE_URL}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={() => trackEvent("app_download_click", { store: "app_store", location: "landing_download" })}
                 className="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-7 py-4 rounded-2xl bg-[#101828] text-white font-bold hover:bg-black transition-all hover:scale-[1.03] shadow-lg"
               >
                 <span className="text-xs font-medium text-gray-300">iOS</span>

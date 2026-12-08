@@ -8,6 +8,7 @@ import { useAuth } from "@features/auth/AuthContext";
 import { Child } from "@shared/types";
 import { INTEREST_TOPICS, MAX_INTERESTS } from "@features/books/interestTopics";
 import { toast } from "sonner";
+import { trackEvent, mapChildAgeGroup } from "@shared/lib/analytics";
 
 interface ChildOnboardingModalProps {
     isOpen: boolean;
@@ -124,13 +125,19 @@ export default function ChildOnboardingModal({ isOpen, onClose, onSuccess }: Chi
                 }
 
                 await refreshChildren();
+                trackEvent("child_profile_create", {
+                    child_age_group: mapChildAgeGroup({ age, type: typeCode }),
+                    topic_count: topicsToSave.length,
+                    source: "onboarding_modal",
+                });
                 toast.success(`${name}의 프로필이 등록되었습니다! 🎉 맞춤 추천을 시작합니다.`);
                 onSuccess?.(newChild);
                 onClose();
             }
-        } catch (err: any) {
+        } catch (err: unknown) {
             console.error("Unexpected error saving child:", err);
-            toast.error("오류가 발생했습니다: " + (err?.message || "다시 시도해주세요."));
+            const errMsg = err instanceof Error ? err.message : "다시 시도해주세요.";
+            toast.error("오류가 발생했습니다: " + errMsg);
         } finally {
             setIsSubmitting(false);
         }

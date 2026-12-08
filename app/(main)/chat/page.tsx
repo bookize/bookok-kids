@@ -15,6 +15,7 @@ import { Keyboard } from '@capacitor/keyboard';
 import { Haptics, ImpactStyle } from "@capacitor/haptics";
 import { supabase, supabaseUrl, supabaseAnonKey } from "@shared/lib/supabase";
 import { safeFetch } from "@shared/lib/api";
+import { trackEvent } from "@shared/lib/analytics";
 
 interface Message {
     role: "user" | "assistant" | "system";
@@ -313,6 +314,10 @@ export default function ChatPage() {
         setMessages(prev => [...prev, userMessage]);
         setInput("");
         setIsLoading(true);
+        trackEvent("ai_chat_send", {
+            chat_mode: mode,
+            has_active_child: Boolean(activeChild),
+        });
 
         try {
             let requestBody: string;
@@ -490,6 +495,11 @@ export default function ChatPage() {
                                                 key={bIdx}
                                                 onClick={() => {
                                                     if (book.id) {
+                                                        trackEvent("book_card_click", {
+                                                            source: "ai_chat",
+                                                            book_id: String(book.id),
+                                                            position: bIdx + 1,
+                                                        });
                                                         router.push(`/book/?id=${book.id}`);
                                                     }
                                                 }}

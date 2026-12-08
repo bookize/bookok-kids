@@ -16,6 +16,8 @@ const eslintConfig = defineConfig([
     "ios/**",
     "node_modules/**",
     "scripts/**",
+    "supabase/**",
+    "marketing_auto/**",
   ]),
 ]);
 

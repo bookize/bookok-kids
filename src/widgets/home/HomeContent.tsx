@@ -25,6 +25,7 @@ import { fetchInterestPicks, type InterestPick } from "@features/books/interestP
 import InterestSheet from "@features/children/InterestSheet";
 import InterestPromptCard from "@features/children/InterestPromptCard";
 import Yes24Attribution from "@features/books/Yes24Attribution";
+import { trackEvent } from "@shared/lib/analytics";
 
 
 // Premium Icon Wrappers to match the new design system
@@ -162,8 +163,13 @@ function HomeContentInner() {
                             .order('read_date', { ascending: false })
                             .limit(6);
                         if (readData) {
-                            readData.forEach((r: any) => {
-                                const t = r.books?.title || r.observation_data?.book_title;
+                            type QuickPickRow = {
+                                books?: { title?: string } | { title?: string }[] | null;
+                                observation_data?: { book_title?: string } | null;
+                            };
+                            (readData as QuickPickRow[]).forEach((r) => {
+                                const bookObj = Array.isArray(r.books) ? r.books[0] : r.books;
+                                const t = bookObj?.title || r.observation_data?.book_title;
                                 if (t) titles.add(t);
                             });
                         }
@@ -968,7 +974,14 @@ function HomeContentInner() {
                                     ))
                                 ) : (
                                     customDisplayBooks.map((book, idx) => (
-                                        <div key={idx} onClick={() => router.push(`/book/?id=${book.id}`)} className="bg-white rounded-[24px] p-3 border border-green-100/40 shadow-[0_4px_12px_rgba(0,0,0,0.02)] w-[136px] shrink-0 cursor-pointer active:scale-[0.97] transition-all">
+                                        <div key={idx} onClick={() => {
+                                            trackEvent("book_card_click", {
+                                                source: "home_custom",
+                                                book_id: String(book.id),
+                                                position: idx + 1,
+                                            });
+                                            router.push(`/book/?id=${book.id}`);
+                                        }} className="bg-white rounded-[24px] p-3 border border-green-100/40 shadow-[0_4px_12px_rgba(0,0,0,0.02)] w-[136px] shrink-0 cursor-pointer active:scale-[0.97] transition-all">
                                             <div className="relative w-full h-[150px] rounded-[16px] overflow-hidden mb-2.5 border border-gray-50">
                                                 <OptimizedImage src={book.coverUrl} alt={book.title} fill className="object-cover" sizes="136px" sizePreset="thumbnail" />
                                             </div>
@@ -1024,7 +1037,14 @@ function HomeContentInner() {
                                     ))
                                 ) : (
                                     librarianBooks.map((book, idx) => (
-                                        <div key={idx} onClick={() => router.push(`/book/?id=${book.id}`)} className="bg-white rounded-[24px] p-3 border border-gray-100 shadow-[0_4px_12px_rgba(0,0,0,0.02)] w-[136px] shrink-0 cursor-pointer active:scale-[0.97] transition-all">
+                                        <div key={idx} onClick={() => {
+                                            trackEvent("book_card_click", {
+                                                source: "home_librarian",
+                                                book_id: String(book.id),
+                                                position: idx + 1,
+                                            });
+                                            router.push(`/book/?id=${book.id}`);
+                                        }} className="bg-white rounded-[24px] p-3 border border-gray-100 shadow-[0_4px_12px_rgba(0,0,0,0.02)] w-[136px] shrink-0 cursor-pointer active:scale-[0.97] transition-all">
                                             <div className="relative w-full h-[150px] rounded-[16px] overflow-hidden mb-2.5 border border-gray-50">
                                                 <OptimizedImage src={book.coverUrl} alt={book.title} fill className="object-cover" sizes="136px" sizePreset="thumbnail" />
                                             </div>
@@ -1080,7 +1100,14 @@ function HomeContentInner() {
                                     ))
                                 ) : (
                                     awardBooks.map((book, idx) => (
-                                        <div key={idx} onClick={() => router.push(`/book/?id=${book.id}`)} className="bg-white rounded-[24px] p-3 border border-gray-100 shadow-[0_4px_12px_rgba(0,0,0,0.02)] w-[136px] shrink-0 cursor-pointer active:scale-[0.97] transition-all">
+                                        <div key={idx} onClick={() => {
+                                            trackEvent("book_card_click", {
+                                                source: "home_award",
+                                                book_id: String(book.id),
+                                                position: idx + 1,
+                                            });
+                                            router.push(`/book/?id=${book.id}`);
+                                        }} className="bg-white rounded-[24px] p-3 border border-gray-100 shadow-[0_4px_12px_rgba(0,0,0,0.02)] w-[136px] shrink-0 cursor-pointer active:scale-[0.97] transition-all">
                                             <div className="relative w-full h-[150px] rounded-[16px] overflow-hidden mb-2.5 border border-gray-50">
                                                 <OptimizedImage src={book.coverUrl} alt={book.title} fill className="object-cover" sizes="136px" sizePreset="thumbnail" />
                                             </div>
@@ -1347,6 +1374,11 @@ function HomeContentInner() {
 
                                 // 2. State updates
                                 const nextDays = consecutiveDays + 1;
+                                trackEvent("reading_log_create", {
+                                    source: "home_challenge",
+                                    has_rating: false,
+                                    streak_days: nextDays,
+                                });
                                 setConsecutiveDays(nextDays);
                                 setHasReadToday(true);
                                 setHasReadBooks(true);

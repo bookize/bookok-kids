@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { supabase, supabaseUrl, supabaseAnonKey } from "@shared/lib/supabase";
 import { Book, Review, Child, MainMenu } from "@shared/types";
@@ -22,6 +22,7 @@ import { safeFetch } from "@shared/lib/api";
 import { getOptimizedImageUrl } from "@shared/lib/image-utils";
 import { Haptics, ImpactStyle } from "@capacitor/haptics";
 import { Capacitor } from "@capacitor/core";
+import { trackEvent } from "@shared/lib/analytics";
 
 export default function BookDetailContent() {
     const params = useParams();
@@ -54,6 +55,19 @@ export default function BookDetailContent() {
     const [isScrapped, setIsScrapped] = useState(false);
     const [isRead, setIsRead] = useState(false);
     const [showChildModal, setShowChildModal] = useState(false);
+    const lastTrackedBookIdRef = useRef<string | null>(null);
+
+    useEffect(() => {
+        if (!book) return;
+        const trackedId = String(book.bookid || book.id || bookId);
+        if (!trackedId || lastTrackedBookIdRef.current === trackedId) return;
+        lastTrackedBookIdRef.current = trackedId;
+        trackEvent("book_view", {
+            book_id: trackedId,
+            book_category: book.category || "기타",
+            has_purchase_link: Boolean(book.purchaseUrl),
+        });
+    }, [book, bookId]);
 
     // Sync userChildren with global children list
     useEffect(() => {
@@ -284,7 +298,7 @@ export default function BookDetailContent() {
                 const data = await response.json();
                 
                 // Map the results back to include library name
-                const statusResults = (data.results || []).map((result: any) => {
+                const statusResults = (data.results || []).map((result: { libCode: string; hasBook?: string; loanAvailable?: string }) => {
                     const libInfo = favoriteLibs.find(l => String(l.libCode) === String(result.libCode));
                     return {
                         libCode: result.libCode,
@@ -410,6 +424,11 @@ export default function BookDetailContent() {
                 if (error) throw error;
                 toast.success("찜하기를 취소했습니다.");
             }
+            trackEvent("book_scrap", {
+                book_id: isbn,
+                book_category: book.category || "기타",
+                action: nextScrap ? "add" : "remove",
+            });
         } catch (err) {
             console.error("Scrap error:", err);
             setIsScrapped(!nextScrap);
@@ -474,6 +493,13 @@ export default function BookDetailContent() {
 
             if (error) throw error;
 
+            trackEvent("reading_log_create", {
+                source: "book_detail",
+                book_id: bookIsbn,
+                book_category: book.category || "기타",
+                has_rating: Boolean(recordData?.rating),
+                difficulty_rating: recordData?.difficulty_rating || "none",
+            });
             toast.success("읽은 책으로 기록되었습니다!");
             setIsRead(true);
             setShowChildModal(false);
@@ -512,6 +538,10 @@ export default function BookDetailContent() {
             toast.error("리뷰 작성 실패: " + error.message);
             return false;
         }
+        trackEvent("book_review_create", {
+            book_id: String(bookId),
+            rating,
+        });
         fetchReviews();
         return true;
     };
@@ -525,6 +555,15 @@ export default function BookDetailContent() {
 
     const loanState = useMemo(() => summarizeLoanState(libraryStatus), [libraryStatus]);
     const favoriteLibraryCount = userProfile?.favorite_libraries?.length ?? 0;
+
+    const handleSelectLibrary = (status: LibraryStatusDetail) => {
+        trackEvent("library_holding_click", {
+            book_id: String(book?.bookid || book?.id || bookId),
+            loan_status: status.hasBook === "N" ? "not_held" : status.loanAvailable === "Y" ? "loanable" : "checked_out",
+        });
+        setSelectedLibraryModal(status);
+        setShowLibraryModal(true);
+    };
 
     const dummySetView = () => { };
 
@@ -575,10 +614,7 @@ export default function BookDetailContent() {
                         statuses={libraryStatus}
                         onLogin={openLoginModal}
                         onRegisterLibrary={() => router.push('/mypage')}
-                        onSelect={(status) => {
-                            setSelectedLibraryModal(status);
-                            setShowLibraryModal(true);
-                        }}
+                        onSelect={handleSelectLibrary}
                     />
                     <ReviewSection reviews={reviews} isLoggedIn={!!user} onLogin={openLoginModal} onSubmit={submitReview} />
                     <Yes24Attribution className="pb-2" />
@@ -638,7 +674,7 @@ export default function BookDetailContent() {
                                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
                                         <span className="inline-block px-3 py-1 bg-green-100 text-green-700 rounded-full text-xs font-black self-start">{book.category}</span>
                                         {book.purchaseUrl && (
-                                            <Yes24PurchaseButton url={book.purchaseUrl} variant="compact" />
+                                            <Yes24PurchaseButton url={book.purchaseUrl} variant="compact" bookId={String(book.bookid || book.id)} />
                                         )}
                                     </div>
                                     <h1 className="text-xl md:text-2xl lg:text-3xl font-black text-gray-900 mb-2">{book.title}</h1>
@@ -742,10 +778,7 @@ export default function BookDetailContent() {
                                     return (
                                         <div
                                             key={status.libCode}
-                                            onClick={() => {
-                                                setSelectedLibraryModal(status);
-                                                setShowLibraryModal(true);
-                                            }}
+                                            onClick={() => handleSelectLibrary(status)}
                                             className="flex items-center justify-between p-4 rounded-2xl bg-gray-50 border border-transparent hover:border-gray-200 hover:bg-gray-100/70 transition-all cursor-pointer group"
                                             title="도서관 상세 정보 및 공식 홈페이지 보기"
                                         >
