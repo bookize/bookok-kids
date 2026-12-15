@@ -77,13 +77,10 @@ export function useNearbyLibraries(isbn: string | null, region: RegionSelection 
       // Geocode sequentially in small steps with session cache to avoid Kakao API bursts
       for (const lib of res.libraries) {
         const seoulMatch = findSeoulLibrary(lib.libName);
-        let coords: { lat: number; lng: number } | null = null;
+        let coords: { lat: number; lng: number } | null = lib.fallbackCoords ?? null;
 
-        if (canGeocode && lib.address) {
+        if (!coords && canGeocode && lib.address) {
           coords = await geocodeAddressCached(lib.address);
-        }
-        if (!coords && lib.fallbackCoords) {
-          coords = lib.fallbackCoords;
         }
 
         const distanceMeters =

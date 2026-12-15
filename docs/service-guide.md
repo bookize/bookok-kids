@@ -24,11 +24,11 @@
 3. **`www.bookok.kr`의 서버 주소를 바꾸지 않는다.** 설치된 키즈 앱(네이티브)이 `https://www.bookok.kr`을 서버로 불러 쓴다. 이 도메인의 응답을 랜딩 페이지 등으로 바꾸면 이미 설치된 앱이 깨진다. 변경은 앱의 새 버전과 사용자 업데이트가 필요하다.
 4. **앱 ID `com.bookok.kr`, 법적 상호 "북콕"은 유지한다.** 화면에 보이는 서비스명만 "북콕 키즈"다.
 5. **새 기능은 이 서비스의 목적(유아·초등 자녀 독서)에 맞는 것만 추가한다.** 성인 독서 기록 기능은 북콕 서비스의 일이다.
-6. 단, 현재 `app/recommend/*`(성인 AI 북 컨시어지, Beta)가 이 폴더에 남아 있다. 이 기능의 최종 위치(공개 웹의 도서 추천 페이지)는 미정이므로 **임의로 옮기거나 삭제하지 않는다.** 먼저 사용자에게 확인한다.
+6. 성인 AI 북 컨시어지(`/recommend`)는 2026-12-12에 `bookok-web` 저장소로 이관했고 이 폴더에서는 삭제했다. 추천 웹·마케팅 도구 작업은 `bookok-web`에서 한다.
 
 ## 3. 기술 구조
 - Next.js 16 (App Router) + React 19, Tailwind v4, Capacitor 8, FSD 경량 구조(`app → widgets → features → shared`, 단방향). 상세 규칙은 [`AGENTS.md`](../AGENTS.md).
-- 라우트: `app/(main)/` = `home`, `book`, `chat`(AI 사서), `community`, `mypage`, `search`, `solution`(문해력 진단·독서 솔루션), `terms`, `privacy` / `app/admin` / `app/landing` / `app/intro` / `app/recommend`(성인 컨시어지).
+- 라우트: `app/(main)/` = `home`, `book`, `chat`(AI 사서), `community`, `mypage`, `search`, `solution`(문해력 진단·독서 솔루션), `terms`, `privacy` / `app/admin` / `app/landing` / `app/intro`.
 - Supabase Edge Functions (`supabase/functions/`): `recommendations`(YES24 도서 조회·추천), `chat`, `library`, `literacy-test`, `reading-plan`, `delete-account`. 외부 API 키(OpenAI·YES24·도서관정보나루)는 여기서만 쓴다.
 - 도서 데이터: YES24 Open API(`goodsSortNm` 분류), 도서관정보나루(소장·대출).
 - 마이그레이션: `supabase/migrations/*.sql` — 기존 파일은 수정하지 않고 새 파일을 추가한다.

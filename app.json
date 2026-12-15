@@ -1,0 +1,58 @@
+{
+  "expo": {
+    "name": "북콕 키즈",
+    "slug": "bookok-kids",
+    "version": "2.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "com.bookok.kr",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "bundleIdentifier": "com.bookok.kr",
+      "buildNumber": "48",
+      "supportsTablet": false,
+      "usesAppleSignIn": true
+    },
+    "android": {
+      "package": "com.bookok.kr",
+      "versionCode": 48,
+      "adaptiveIcon": {
+        "backgroundColor": "#FFFFFF",
+        "foregroundImage": "./assets/icon.png"
+      }
+    },
+    "web": {
+      "output": "single"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#FFFFFF",
+          "image": "./assets/splash.png",
+          "imageWidth": 200
+        }
+      ],
+      "expo-sharing",
+      "expo-secure-store",
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.54141143854-7mclde4lk4u46g1sbqlqnin8jt5ibjv1"
+        }
+      ],
+      "expo-apple-authentication",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "사용자의 프로필 사진 등록 및 커뮤니티 게시글 사진 첨부를 위해 사진 라이브러리 접근 권한이 필요합니다.",
+          "cameraPermission": "사용자의 프로필 사진 등록 및 커뮤니티 게시글 사진 첨부를 위해 카메라 접근 권한이 필요합니다."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}

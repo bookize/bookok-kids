@@ -1,4 +1,4 @@
-import { Bug, PawPrint, Users, Heart, Smile, Compass, FlaskConical, School, Briefcase, type LucideIcon } from 'lucide-react';
+import { Bug, PawPrint, Users, Heart, Smile, Compass, FlaskConical, School, Briefcase, type LucideIcon } from 'lucide-react-native';
 
 export const MAX_INTERESTS = 3;
 

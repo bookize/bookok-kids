@@ -1,4 +1,18 @@
-import type { LibraryStatusDetail } from './LibraryDetailModal';
+/** 도서관별 소장·대출 상태(Edge Function `library` 응답). RN 전환 때 LibraryDetailModal 에서 이곳으로 옮겼다. */
+export interface LibraryStatusDetail {
+    libCode: string;
+    libName: string;
+    hasBook: string;
+    loanAvailable: string;
+    callNumber?: string;
+    shelfLocName?: string;
+    separateShelfName?: string;
+    homepage?: string;
+    operatingTime?: string;
+    closed?: string;
+    tel?: string;
+    address?: string;
+}
 
 export type LoanState = 'available' | 'unavailable' | 'none';
 

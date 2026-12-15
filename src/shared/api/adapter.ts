@@ -5,6 +5,8 @@ import type {
   AgeGroup,
   ClickEventPayload,
   FeedbackRequest,
+  LibraryAvailabilityResponse,
+  LibraryItem,
   RecommendationRequest,
   RecommendationResponse,
   RecommendedBookItem,
@@ -128,4 +130,52 @@ export function toApiFeedbackBody(payload: FeedbackRequest) {
 export function toApiClickBody(payload: ClickEventPayload) {
   if (payload.target !== "yes24_addon" || !payload.requestId) return null;
   return { requestId: payload.requestId, isbn: payload.isbn, target: "buy" as const };
+}
+
+/* ───────────────────────── Libraries ───────────────────────── */
+
+interface ApiLibraryItem {
+  name: string;
+  address: string;
+  homepage: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  loanAvailable: boolean | null;
+}
+
+interface ApiLibrariesResponse {
+  status: "ok" | "none" | "unavailable";
+  baseDate: string;
+  libraries: ApiLibraryItem[];
+}
+
+export function fromApiLibrariesResponse(
+  res: ApiLibrariesResponse
+): LibraryAvailabilityResponse {
+  const libraries: LibraryItem[] = (res.libraries ?? []).map((it) => {
+    const hasCoords =
+      typeof it.latitude === "number" &&
+      Number.isFinite(it.latitude) &&
+      typeof it.longitude === "number" &&
+      Number.isFinite(it.longitude);
+
+    return {
+      libName: it.name,
+      address: it.address,
+      homepage: it.homepage ?? undefined,
+      // bookok-api excludes libraries where hasBook === false
+      hasBook: true,
+      loanAvailable: it.loanAvailable === true,
+      unavailable: it.loanAvailable === null,
+      fallbackCoords: hasCoords
+        ? { lat: it.latitude as number, lng: it.longitude as number }
+        : undefined,
+    };
+  });
+
+  return {
+    status: res.status,
+    baseDate: res.baseDate,
+    libraries,
+  };
 }

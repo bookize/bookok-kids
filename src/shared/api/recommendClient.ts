@@ -4,6 +4,7 @@
 
 import { apiUrl } from "@shared/lib/api";
 import {
+  fromApiLibrariesResponse,
   fromApiRecommendationResponse,
   toApiFeedbackBody,
   toApiRecommendationRequest,
@@ -146,7 +147,7 @@ export async function fetchBookLibraries(
       };
     }
 
-    return (await res.json()) as LibraryAvailabilityResponse;
+    return fromApiLibrariesResponse(await res.json());
   } catch {
     return {
       status: "unavailable",

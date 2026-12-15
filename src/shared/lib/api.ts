@@ -1,77 +1,28 @@
-import { Capacitor } from '@capacitor/core';
-import { supabaseAnonKey } from './supabase';
+import { supabaseAnonKey } from "./supabase";
 
 /**
- * API Base URL for native/web environments.
- * - Native (Capacitor): Points to the deployed Vercel server
- * - Web (Browser): Uses relative paths (same origin)
+ * 키즈 웹 서버(www.bookok.kr)의 API 경로. 앱은 항상 이 주소를 부른다(웹의 상대 경로 대신).
+ * 끝 슬래시를 붙여 308 리다이렉트를 피한다(기존 웹 규칙과 같음).
  */
-const API_BASE_URL = Capacitor.isNativePlatform()
-  ? 'https://www.bookok.kr'
-  : '';
+const API_BASE_URL = "https://www.bookok.kr";
 
-/**
- * Prepends the correct base URL for API calls and normalizes trailing slashes
- * to avoid 308 permanent redirect issues on native WebViews.
- *
- * @example
- * fetch(apiUrl('/api/recommendations?query=test'))
- * // Native: 'https://www.bookok.kr/api/recommendations/?query=test'
- * // Web:    '/api/recommendations/?query=test'
- */
 export function apiUrl(path: string): string {
   if (!path) return path;
-  
-  const [pathname, search] = path.split('?');
-  let normalizedPath = pathname;
-  
-  // Append trailing slash if missing and not a file path
-  if (normalizedPath && !normalizedPath.endsWith('/') && !normalizedPath.split('/').pop()?.includes('.')) {
-    normalizedPath = `${normalizedPath}/`;
-  }
-  
-  const queryString = search ? `?${search}` : '';
-  return `${API_BASE_URL}${normalizedPath}${queryString}`;
+  const [pathname, search] = path.split("?");
+  let normalized = pathname;
+  if (normalized && !normalized.endsWith("/") && !normalized.split("/").pop()?.includes(".")) normalized = `${normalized}/`;
+  return `${API_BASE_URL}${normalized}${search ? `?${search}` : ""}`;
 }
 
 /**
- * CORS-safe fetch helper that transparently uses CapacitorHttp for Native Mobile,
- * and standard fetch for Web Browsers. Automatically injects required Supabase
- * authorization headers for Edge Function calls to prevent 401 Unauthorized errors.
+ * fetch 래퍼. Supabase Edge Function(`/functions/v1/`) 호출이면 apikey·Authorization 헤더를 채운다.
+ * 응답 모양은 기존 웹 코드(`{ ok, status, json() }`)와 호환된다.
  */
 export async function safeFetch(url: string, options: { method?: string; headers?: Record<string, string>; body?: string } = {}) {
-  const headers = { ...(options.headers || {}) };
-
-  // If calling Supabase Edge Functions, automatically ensure Authorization and apikey headers are present
-  if (url.includes('/functions/v1/')) {
-    if (!headers['apikey']) {
-      headers['apikey'] = supabaseAnonKey;
-    }
-    if (!headers['Authorization'] && !headers['authorization']) {
-      headers['Authorization'] = `Bearer ${supabaseAnonKey}`;
-    }
+  const headers: Record<string, string> = { ...(options.headers || {}) };
+  if (url.includes("/functions/v1/")) {
+    if (!headers.apikey) headers.apikey = supabaseAnonKey;
+    if (!headers.Authorization && !headers.authorization) headers.Authorization = `Bearer ${supabaseAnonKey}`;
   }
-
-  if (Capacitor.isNativePlatform()) {
-    try {
-      const { CapacitorHttp } = await import('@capacitor/core');
-      
-      const response = await CapacitorHttp.request({
-        url: url,
-        method: options.method || 'GET',
-        headers: headers,
-        data: options.body ? JSON.parse(options.body) : undefined,
-      });
-
-      return {
-        ok: response.status >= 200 && response.status < 300,
-        status: response.status,
-        json: async () => response.data,
-      };
-    } catch (err) {
-      console.warn("CapacitorHttp failed, falling back to standard fetch:", err);
-    }
-  }
-
   return fetch(url, { ...options, headers });
 }

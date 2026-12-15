@@ -48,6 +48,7 @@
 !public/icons/*
 !public/images/*
 !assets/*
+!assets/images/*
 !app/favicon.ico
 !android/app/src/main/res/mipmap-*/*
 !android/app/src/main/res/drawable*/*
@@ -145,3 +146,12 @@ yarn-error.log*
 /marketing_auto/
 /Microsoft/
 .env*.local
+
+# Expo local cache & generated types / signing credentials
+.expo/
+expo-env.d.ts
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision

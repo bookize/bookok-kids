@@ -1,4 +1,3 @@
-import { Capacitor } from '@capacitor/core';
 
 /**
  * Supabase Storage Image Transformation 기반 이미지 최적화 유틸리티.
@@ -12,8 +11,7 @@ import { Capacitor } from '@capacitor/core';
  * @see https://supabase.com/docs/guides/storage/serving/image-transformations
  */
 
-const SUPABASE_URL =
-  process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://holaqlorkluptvrcfwtu.supabase.co';
+import { supabaseUrl as SUPABASE_URL } from './supabase';
 
 /** 사전 정의된 이미지 사이즈 프리셋 (width 기준) */
 export type ImageSizePreset = 'thumbnail' | 'card' | 'detail' | 'full';
@@ -46,17 +44,7 @@ export function getOptimizedImageUrl(
 ): string {
   // fallback for empty/invalid src
   if (!src || !src.startsWith('http')) {
-    return '/file.svg';
-  }
-
-  // Web 환경에서는 Next.js Image Optimization이 처리하므로 원본 반환
-  if (typeof window !== 'undefined' && !Capacitor.isNativePlatform()) {
-    return src;
-  }
-
-  // SSR 환경에서도 원본 반환
-  if (typeof window === 'undefined') {
-    return src;
+    return '';
   }
 
   // 'full' 프리셋은 리사이징하지 않음
@@ -100,12 +88,7 @@ export function getResizedImageUrl(
   quality: number = 75
 ): string {
   if (!src || !src.startsWith('http')) {
-    return '/file.svg';
-  }
-
-  // Web/SSR 환경에서는 원본 반환
-  if (typeof window === 'undefined' || !Capacitor.isNativePlatform()) {
-    return src;
+    return '';
   }
 
   // 외부 이미지는 Supabase 리사이징 프록시를 사용할 수 없으므로 원본 반환

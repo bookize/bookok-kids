@@ -1,29 +1,32 @@
-import { LucideIcon } from "lucide-react";
+import { Pressable, Text, View } from "react-native";
+import type { LucideIcon } from "lucide-react-native";
 
-interface EmptyStateProps {
-    icon: LucideIcon;
-    title: string;
-    description: string;
-    actionLabel?: string;
-    onAction?: () => void;
+export interface EmptyStateProps {
+  icon: LucideIcon;
+  title: string;
+  description: string;
+  actionLabel?: string;
+  onAction?: () => void;
 }
 
 export default function EmptyState({ icon: Icon, title, description, actionLabel, onAction }: EmptyStateProps) {
-    return (
-        <div className="flex flex-col items-center justify-center p-12 text-center animate-in fade-in zoom-in-95">
-            <div className="w-20 h-20 bg-gray-50 rounded-full flex items-center justify-center mb-6 text-gray-300">
-                <Icon size={40} strokeWidth={1.5} />
-            </div>
-            <h3 className="text-xl font-bold text-gray-900 mb-2">{title}</h3>
-            <p className="text-gray-500 max-w-xs mx-auto mb-8 whitespace-pre-wrap">{description}</p>
-            {actionLabel && onAction && (
-                <button
-                    onClick={onAction}
-                    className="bg-green-600 text-white px-8 py-3 rounded-xl font-bold hover:bg-green-700 transition-colors shadow-lg shadow-green-100"
-                >
-                    {actionLabel}
-                </button>
-            )}
-        </div>
-    );
+  return (
+    <View className="items-center justify-center p-12">
+      <View className="w-20 h-20 bg-gray-50 rounded-full items-center justify-center mb-6">
+        <Icon size={40} strokeWidth={1.5} color="#D1D5DB" />
+      </View>
+      <Text className="text-xl font-bold text-gray-900 mb-2 text-center">{title}</Text>
+      <Text className="text-gray-500 max-w-xs text-center mb-8">{description}</Text>
+      {actionLabel && onAction ? (
+        <Pressable
+          onPress={onAction}
+          accessibilityRole="button"
+          className="bg-green-600 px-8 py-3 min-h-12 rounded-xl items-center justify-center active:opacity-80"
+          style={{ shadowColor: "#16A34A", shadowOpacity: 0.2, shadowRadius: 12, shadowOffset: { width: 0, height: 6 } }}
+        >
+          <Text className="text-white font-bold">{actionLabel}</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
 }

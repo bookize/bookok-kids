@@ -1,139 +1,98 @@
-"use client";
-
 import { useState, type ReactNode } from "react";
-import { BookOpen, CheckCircle2, XCircle, ChevronDown, ChevronUp } from "lucide-react";
+import { Pressable, Text, View } from "react-native";
+import { BookOpen, CheckCircle2, ChevronDown, ChevronUp, XCircle } from "lucide-react-native";
 import { LiteracyGradedAnswer } from "@shared/types";
 import { AREA_METADATA } from "@features/literacy/scoring";
+import { AREA_BADGE, CARD_SHADOW } from "./styles";
 
 interface LiteracyReportQuestionListProps {
-    answers: LiteracyGradedAnswer[];
-    passageContent?: string;
-    renderHighlightedPassage: (content: string | undefined, evidence: string) => ReactNode;
+  answers: LiteracyGradedAnswer[];
+  passageContent?: string;
+  renderHighlightedPassage: (content: string | undefined, evidence: string) => ReactNode;
 }
 
 /** 영역별 문항 해설 및 지문 근거 아코디언 목록 */
-export default function LiteracyReportQuestionList({
-    answers,
-    passageContent,
-    renderHighlightedPassage,
-}: LiteracyReportQuestionListProps) {
-    const [expandedQIdx, setExpandedQIdx] = useState<number | null>(null);
+export default function LiteracyReportQuestionList({ answers, passageContent, renderHighlightedPassage }: LiteracyReportQuestionListProps) {
+  const [expandedQIdx, setExpandedQIdx] = useState<number | null>(null);
 
-    if (!answers || answers.length === 0) return null;
+  if (!answers || answers.length === 0) return null;
 
-    return (
-        <div className="bg-white rounded-[32px] border border-gray-100 p-6 lg:p-8 shadow-[0_4px_20px_rgba(0,0,0,0.03)]">
-            <div className="flex items-center gap-2 mb-4">
-                <BookOpen size={18} className="text-[#2E5A44]" />
-                <h3 className="font-extrabold text-base lg:text-lg text-[#1A1A1A] tracking-tight">
-                    영역별 문항 해설 및 지문 근거 확인
-                </h3>
-            </div>
+  return (
+    <View className="bg-white rounded-[32px] border border-gray-100 p-6" style={CARD_SHADOW}>
+      <View className="flex-row items-center gap-2 mb-4">
+        <BookOpen size={18} color="#2E5A44" />
+        <Text className="font-extrabold text-base text-ink tracking-tight flex-1">영역별 문항 해설 및 지문 근거 확인</Text>
+      </View>
 
-            <div className="space-y-3">
-                {answers.map((ans, idx) => {
-                    const isOpen = expandedQIdx === idx;
-                    const areaInfo = AREA_METADATA[ans.area] || AREA_METADATA.vocabulary;
-                    return (
-                        <div
-                            key={ans.question_id || idx}
-                            className="rounded-2xl border border-gray-100 overflow-hidden bg-[#F9FAFB]"
-                        >
-                            <button
-                                type="button"
-                                aria-expanded={isOpen}
-                                onClick={() => setExpandedQIdx(isOpen ? null : idx)}
-                                className="w-full p-4 flex items-center justify-between text-left hover:bg-gray-100/70 transition-colors"
-                            >
-                                <div className="flex items-center gap-2.5 pr-2">
-                                    {ans.is_correct ? (
-                                        <CheckCircle2 size={18} className="text-[#16A34A] shrink-0" />
-                                    ) : (
-                                        <XCircle size={18} className="text-red-500 shrink-0" />
-                                    )}
-                                    <span
-                                        className={`text-xs font-extrabold px-2 py-0.5 rounded-full border shrink-0 ${areaInfo.badgeColor}`}
-                                    >
-                                        {areaInfo.label}
-                                    </span>
-                                    <span className="text-xs lg:text-sm font-bold text-gray-900 line-clamp-1">
-                                        Q{idx + 1}. {ans.question}
-                                    </span>
-                                </div>
-                                {isOpen ? (
-                                    <ChevronUp size={18} className="text-gray-500 shrink-0" />
-                                ) : (
-                                    <ChevronDown size={18} className="text-gray-500 shrink-0" />
-                                )}
-                            </button>
+      <View className="gap-3">
+        {answers.map((ans, idx) => {
+          const isOpen = expandedQIdx === idx;
+          const areaInfo = AREA_METADATA[ans.area] || AREA_METADATA.vocabulary;
+          const badge = (AREA_METADATA[ans.area] && AREA_BADGE[ans.area]) || AREA_BADGE.vocabulary;
+          return (
+            <View key={ans.question_id || idx} className="rounded-2xl border border-gray-100 overflow-hidden bg-[#F9FAFB]">
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ expanded: isOpen }}
+                onPress={() => setExpandedQIdx(isOpen ? null : idx)}
+                className="w-full p-4 flex-row items-center justify-between active:bg-gray-100"
+              >
+                <View className="flex-row items-center gap-2.5 pr-2 flex-1">
+                  {ans.is_correct ? <CheckCircle2 size={18} color="#16A34A" /> : <XCircle size={18} color="#EF4444" />}
+                  <View className={`px-2 py-0.5 rounded-full border ${badge.box}`}>
+                    <Text className={`text-xs font-extrabold ${badge.text}`}>{areaInfo.label}</Text>
+                  </View>
+                  <Text className="text-xs font-bold text-gray-900 flex-1" numberOfLines={1}>
+                    Q{idx + 1}. {ans.question}
+                  </Text>
+                </View>
+                {isOpen ? <ChevronUp size={18} color="#6B7280" /> : <ChevronDown size={18} color="#6B7280" />}
+              </Pressable>
 
-                            {isOpen && (
-                                <div className="px-4 pb-4 pt-2 bg-white border-t border-gray-100 space-y-3">
-                                    {ans.unsure && (
-                                        <p className="text-xs font-bold text-gray-600">🤔 이 문항은 &lsquo;잘 모르겠어요&rsquo;를 골랐어요.</p>
-                                    )}
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                        {ans.options.map((opt, oIdx) => {
-                                            const isCorrectOpt = oIdx === ans.correct_answer;
-                                            const isSelectedOpt = oIdx === ans.selected;
-                                            return (
-                                                <div
-                                                    key={oIdx}
-                                                    className={`p-2.5 rounded-xl text-xs font-bold border flex items-start gap-2 ${
-                                                        isCorrectOpt
-                                                            ? "bg-emerald-50 border-emerald-200 text-emerald-900"
-                                                            : isSelectedOpt
-                                                            ? "bg-red-50 border-red-200 text-red-700"
-                                                            : "bg-gray-50 border-gray-100 text-gray-500"
-                                                    }`}
-                                                >
-                                                    <span className="shrink-0 font-black">
-                                                        {oIdx + 1}.
-                                                    </span>
-                                                    <span className="flex-1">{opt}</span>
-                                                    {isCorrectOpt && (
-                                                        <span className="text-xs font-black text-[#16A34A] shrink-0">
-                                                            정답
-                                                        </span>
-                                                    )}
-                                                    {!isCorrectOpt && isSelectedOpt && (
-                                                        <span className="text-xs font-black text-red-500 shrink-0">
-                                                            내 선택
-                                                        </span>
-                                                    )}
-                                                </div>
-                                            );
-                                        })}
-                                    </div>
+              {isOpen && (
+                <View className="px-4 pb-4 pt-2 bg-white border-t border-gray-100 gap-3">
+                  {ans.unsure && <Text className="text-xs font-bold text-gray-600">🤔 이 문항은 ‘잘 모르겠어요’를 골랐어요.</Text>}
+                  <View className="gap-2">
+                    {ans.options.map((opt, oIdx) => {
+                      const isCorrectOpt = oIdx === ans.correct_answer;
+                      const isSelectedOpt = oIdx === ans.selected;
+                      const box = isCorrectOpt ? "bg-emerald-50 border-emerald-200" : isSelectedOpt ? "bg-red-50 border-red-200" : "bg-gray-50 border-gray-100";
+                      const color = isCorrectOpt ? "text-emerald-900" : isSelectedOpt ? "text-red-700" : "text-gray-500";
+                      return (
+                        <View key={oIdx} className={`p-2.5 rounded-xl border flex-row items-start gap-2 ${box}`}>
+                          <Text className={`text-xs font-black ${color}`}>{oIdx + 1}.</Text>
+                          <Text className={`flex-1 text-xs font-bold ${color}`}>{opt}</Text>
+                          {isCorrectOpt && <Text className="text-xs font-black text-[#16A34A]">정답</Text>}
+                          {!isCorrectOpt && isSelectedOpt && <Text className="text-xs font-black text-red-500">내 선택</Text>}
+                        </View>
+                      );
+                    })}
+                  </View>
 
-                                    {/* Evidence Highlight Box (낱말 퀴즈 문항은 지문 근거가 없다) */}
-                                    {ans.evidence ? (
-                                        <div className="bg-emerald-50/40 rounded-xl p-3.5 border border-emerald-100/80 space-y-1.5">
-                                            <span className="text-xs font-black text-[#2E5A44] block">
-                                                🔍 지문 속 정답 근거 문장
-                                            </span>
-                                            {passageContent ? (
-                                                renderHighlightedPassage(passageContent, ans.evidence)
-                                            ) : (
-                                                <p className="text-xs font-bold text-[#2E5A44]">
-                                                    &ldquo;{ans.evidence}&rdquo;
-                                                </p>
-                                            )}
-                                        </div>
-                                    ) : null}
+                  {/* Evidence Highlight Box (낱말 퀴즈 문항은 지문 근거가 없다) */}
+                  {ans.evidence ? (
+                    <View className="bg-emerald-50/40 rounded-xl p-3.5 border border-emerald-100/80 gap-1.5">
+                      <Text className="text-xs font-black text-[#2E5A44]">🔍 지문 속 정답 근거 문장</Text>
+                      {passageContent ? (
+                        renderHighlightedPassage(passageContent, ans.evidence)
+                      ) : (
+                        <Text className="text-xs font-bold text-[#2E5A44]">“{ans.evidence}”</Text>
+                      )}
+                    </View>
+                  ) : null}
 
-                                    <div className="bg-gray-50 rounded-xl p-3 text-xs text-gray-700 leading-relaxed">
-                                        <span className="font-black text-gray-900 mr-1.5">
-                                            💡 해설:
-                                        </span>
-                                        {ans.explanation}
-                                    </div>
-                                </div>
-                            )}
-                        </div>
-                    );
-                })}
-            </div>
-        </div>
-    );
+                  <View className="bg-gray-50 rounded-xl p-3">
+                    <Text className="text-xs text-gray-700 leading-relaxed">
+                      <Text className="font-black text-gray-900">💡 해설: </Text>
+                      {ans.explanation}
+                    </Text>
+                  </View>
+                </View>
+              )}
+            </View>
+          );
+        })}
+      </View>
+    </View>
+  );
 }
