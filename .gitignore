@@ -150,6 +150,8 @@ yarn-error.log*
 # Expo local cache & generated types / signing credentials
 .expo/
 expo-env.d.ts
+google-services.json
+GoogleService-Info.plist
 *.jks
 *.p8
 *.p12
