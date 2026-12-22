@@ -13,7 +13,6 @@ import { isApiError, apiErrorMessage } from "@shared/lib/api";
 import type { Child, Profile } from "@shared/types";
 import { childFromApi, listChildren } from "@shared/api/children";
 import { getMe, restoreMe } from "@shared/api/me";
-import { useToast } from "@shared/ui/Toast";
 import ConfirmDialog from "@shared/ui/ConfirmDialog";
 import { signOutNativeProviders } from "./oauth";
 
@@ -77,7 +76,7 @@ export function AuthProvider({ children: providerChildren }: { children: ReactNo
   const [isOnboardingModalOpen, setIsOnboardingModalOpen] = useState(false);
   const [isAccountDeleted, setIsAccountDeleted] = useState(false);
   const [isRestoring, setIsRestoring] = useState(false);
-  const toast = useToast();
+  const [restoreError, setRestoreError] = useState<string | null>(null);
 
   const fetchInProgress = useRef<string | null>(null);
   const isInitRef = useRef(false);
@@ -264,16 +263,17 @@ export function AuthProvider({ children: providerChildren }: { children: ReactNo
 
   const restoreAccount = useCallback(async () => {
     setIsRestoring(true);
+    setRestoreError(null);
     try {
       await restoreMe();
       setIsAccountDeleted(false);
       await syncUserData(firebaseUser, true);
     } catch (err) {
-      toast.error("복구 처리 중 오류: " + apiErrorMessage(err));
+      setRestoreError(apiErrorMessage(err));
     } finally {
       setIsRestoring(false);
     }
-  }, [firebaseUser, syncUserData, toast]);
+  }, [firebaseUser, syncUserData]);
 
   return (
     <AuthContext.Provider
@@ -301,7 +301,7 @@ export function AuthProvider({ children: providerChildren }: { children: ReactNo
       <ConfirmDialog
         open={isAccountDeleted}
         title="탈퇴 처리 중인 계정이에요"
-        description="복구하면 그대로 이어서 쓸 수 있어요."
+        description={restoreError ?? "복구하면 그대로 이어서 쓸 수 있어요."}
         confirmLabel="복구하기"
         cancelLabel="로그아웃"
         busy={isRestoring}

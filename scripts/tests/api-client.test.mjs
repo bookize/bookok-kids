@@ -228,3 +228,18 @@ test("toApiError 는 reauth_required(401)·account_deleted(403)를 코드 그대
   assert.equal(deleted.code, "account_deleted");
   assert.equal(deleted.status, 403);
 });
+
+test("accountDeletionErrorMessage 는 서버 code 문자열만 보고 문구를 고른다(상태 코드 무관)", () => {
+  assert.equal(api.accountDeletionErrorMessage(new api.ApiError(401, "reauth_required")), "보안을 위해 다시 로그인한 뒤 탈퇴해 주세요.");
+  // 스펙 메모는 403 이라고 했지만 실제 서버는 401 이다 — 상태 코드와 무관하게 같은 문구여야 한다
+  assert.equal(api.accountDeletionErrorMessage(new api.ApiError(403, "reauth_required")), "보안을 위해 다시 로그인한 뒤 탈퇴해 주세요.");
+  assert.equal(
+    api.accountDeletionErrorMessage(new api.ApiError(400, "invalid_input", { field: "appleAuthorizationCode" })),
+    "Apple 인증이 만료됐어요. 다시 시도해 주세요.",
+  );
+  assert.equal(api.accountDeletionErrorMessage(new api.ApiError(400, "invalid_input", { field: "app" })), "탈퇴 처리에 실패했어요. 잠시 후 다시 시도해 주세요.");
+  assert.equal(api.accountDeletionErrorMessage(new api.ApiError(403, "account_deleted")), "이미 탈퇴 처리 중인 계정이에요.");
+  assert.equal(api.accountDeletionErrorMessage(new api.ApiError(500, "http_500")), "탈퇴 처리에 실패했어요. 잠시 후 다시 시도해 주세요.");
+  assert.equal(api.accountDeletionErrorMessage(new Error("Network request failed")), "Network request failed");
+  assert.equal(api.accountDeletionErrorMessage("weird"), "알 수 없는 오류");
+});

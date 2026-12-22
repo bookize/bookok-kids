@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import { BarChart2, BookOpen, Bookmark, Check, ChevronRight, Edit2, User, X } from "lucide-react-native";
-import { ApiError, apiErrorMessage, authFetch, toApiError } from "@shared/lib/api";
+import { accountDeletionErrorMessage, ApiError, apiErrorMessage, authFetch, toApiError } from "@shared/lib/api";
 import { hasAppleProvider, isRecentFirebaseAuth } from "@shared/lib/firebase";
 import { updateMe } from "@shared/api/me";
 import { getReadBookSummary, listReadBooks } from "@shared/api/children";
@@ -241,16 +241,7 @@ export default function MyPageScreen() {
         goHome();
       }, 2000);
     } catch (e: unknown) {
-      let message = "알 수 없는 오류";
-      if (e instanceof ApiError) {
-        if (e.code === "reauth_required") message = "보안을 위해 다시 로그인한 뒤 탈퇴해 주세요.";
-        else if (e.code === "invalid_input" && e.field === "appleAuthorizationCode") message = "Apple 인증이 만료됐어요. 다시 시도해 주세요.";
-        else if (e.code === "account_deleted") message = "이미 탈퇴 처리 중인 계정이에요.";
-        else message = apiErrorMessage(e, "탈퇴 처리에 실패했어요. 잠시 후 다시 시도해 주세요.");
-      } else if (e instanceof Error) {
-        message = e.message;
-      }
-      toast.error("계정 삭제 중 오류: " + message);
+      toast.error("계정 삭제 중 오류: " + accountDeletionErrorMessage(e));
       setIsDeletingAccount(false);
       setShowDeleteModal(false);
     }
