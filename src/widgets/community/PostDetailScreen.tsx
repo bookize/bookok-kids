@@ -257,7 +257,7 @@ export default function PostDetailScreen() {
           <View className="mb-6 overflow-hidden rounded-2xl">
             {/* 비공개 버킷이라 공개 URL 이 없다. 로그인 헤더를 붙여 서버 경로로 받는다 */}
             <AuthImage
-              uri={post.imageUrl ? postImageUrl(post.id) : null}
+              uri={post.hasImage ? postImageUrl(post.id) : null}
               contentFit="cover"
               alt=""
               onLoad={(e) => {

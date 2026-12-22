@@ -5,6 +5,8 @@ import { BookOpenCheck, BrainCircuit, CheckCircle2, History, Play } from "lucide
 import { Child, LiteracyAssessment } from "@shared/types";
 import { GRADE_LEVEL_OPTIONS, getGradeConfig, recommendGrade } from "@features/literacy/scoring";
 import { fetchChildLiteracyHistory } from "@features/literacy/api";
+import { useAuth } from "@features/auth/AuthContext";
+import { useLoginModal } from "@features/auth/LoginModalContext";
 import Skeleton from "@shared/ui/Skeleton";
 import LiteracyReportView from "./LiteracyReportView";
 import { BUTTON_SHADOW, CARD_SHADOW } from "./styles";
@@ -16,6 +18,8 @@ interface LiteracyDashboardWidgetProps {
 
 export default function LiteracyDashboardWidget({ activeChild, onConsultWithAssessment }: LiteracyDashboardWidgetProps) {
   const router = useRouter();
+  const { user, openOnboardingModal } = useAuth();
+  const { openLoginModal } = useLoginModal();
   const recommendation = recommendGrade(activeChild);
   const [selectedGrade, setSelectedGrade] = useState<number>(recommendation.grade);
   const [history, setHistory] = useState<LiteracyAssessment[]>([]);
@@ -56,7 +60,13 @@ export default function LiteracyDashboardWidget({ activeChild, onConsultWithAsse
   const currentAssessment = history[selectedAssessmentIdx] || null;
   const childName = activeChild ? activeChild.name : "우리 아이";
 
+  // 진단은 서버가 로그인과 자녀 프로필을 요구한다(결과를 자녀 기록으로 저장). 없으면 먼저 안내한다
+  const needsLogin = !user;
+  const needsChild = !!user && !activeChild?.id;
+
   const handleStartTest = () => {
+    if (needsLogin) return openLoginModal();
+    if (needsChild) return openOnboardingModal();
     const params: Record<string, string> = { grade: String(selectedGrade) };
     if (activeChild?.id) params.childId = String(activeChild.id);
     router.push({ pathname: "/solution/literacy", params });
@@ -132,8 +142,15 @@ export default function LiteracyDashboardWidget({ activeChild, onConsultWithAsse
           style={BUTTON_SHADOW}
         >
           <Play size={18} color="#fff" fill="#fff" />
-          <Text className="text-white font-black text-base">{currentGradeConfig.shortLabel} 문해력 진단 시작하기</Text>
+          <Text className="text-white font-black text-base">
+            {needsLogin ? "로그인하고 문해력 진단하기" : needsChild ? "자녀 등록하고 문해력 진단하기" : `${currentGradeConfig.shortLabel} 문해력 진단 시작하기`}
+          </Text>
         </Pressable>
+        {(needsLogin || needsChild) && (
+          <Text className="text-xs text-gray-500 font-medium text-center mt-2">
+            {needsLogin ? "로그인하면 진단 결과가 자녀 기록으로 저장돼요." : "자녀 프로필을 등록하면 진단을 시작할 수 있어요."}
+          </Text>
+        )}
       </View>
 
       {/* 2. Past Assessment History & Latest 5-Axis Report */}

@@ -34,7 +34,7 @@ export default function LiteracyTestScreen() {
   const gradeParam = typeof params.grade === "string" ? params.grade : null;
   const childIdParam = typeof params.childId === "string" ? params.childId : null;
 
-  const { children, isInitialized } = useAuth();
+  const { user, children, isInitialized } = useAuth();
   const [confirmExit, setConfirmExit] = useState(false);
   const scrollRef = useRef<ScrollViewInstance>(null);
 
@@ -48,8 +48,10 @@ export default function LiteracyTestScreen() {
 
   const targetGrade = gradeParam !== null && !Number.isNaN(Number(gradeParam)) ? Math.min(Math.max(Number(gradeParam), 0), 6) : recommendGrade(activeChild).grade;
 
-  // 자녀 목록이 있으면 activeChild가 정해진 뒤에 한 번만 불러온다 (중복 지문 호출 방지)
-  const childReady = children.length === 0 || activeChild !== null;
+  // 진단은 로그인과 자녀 프로필이 있어야 시작한다(서버가 자녀 기록으로 저장). activeChild가 정해진 뒤에 한 번만 불러온다
+  const childReady = !!user && activeChild !== null;
+  // 링크로 바로 들어왔는데 로그인·자녀가 없으면 지문을 부르지 않고 목록(시작 안내)으로 돌려보낸다
+  const blocked = isInitialized && !childReady;
 
   const goToList = () => router.navigate({ pathname: "/solution", params: { tab: "literacy" } });
 
@@ -59,6 +61,10 @@ export default function LiteracyTestScreen() {
     ready: isInitialized && childReady,
     onLoadFailed: goToList,
   });
+
+  useEffect(() => {
+    if (blocked) router.navigate({ pathname: "/solution", params: { tab: "literacy" } });
+  }, [blocked, router]);
 
   // 단계가 바뀌면 맨 위로
   useEffect(() => {

@@ -159,8 +159,12 @@ export default function HomeContent() {
       if (!user) {
         setCustomBooks([]);
         setInterestPicks([]);
+        setCustomLoading(false);
         return;
       }
+      // 자녀·정렬이 바뀌면 이전 결과를 지운다(실패했을 때 다른 자녀의 추천이 남지 않게)
+      setCustomBooks([]);
+      setInterestPicks([]);
       setCustomLoading(true);
       try {
         if (activeChildId) {
@@ -204,6 +208,7 @@ export default function HomeContent() {
     const fetchLibrarianPicks = async () => {
       if (!user) {
         setLibrarianBooks([]);
+        setLibrarianLoading(false);
         return;
       }
       setLibrarianLoading(true);
@@ -228,6 +233,7 @@ export default function HomeContent() {
     const fetchAwardPicks = async () => {
       if (!user) {
         setAwardBooks([]);
+        setAwardLoading(false);
         return;
       }
       setAwardLoading(true);

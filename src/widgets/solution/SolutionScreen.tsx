@@ -10,7 +10,7 @@ import { Book, LiteracyAssessment } from "@shared/types";
 import { bookFromApi, bookFromKidsBook, displayCategory, getKidsBook, searchKidsBooks } from "@shared/api/books";
 import { getReadBookSummary, listAllReadBooks } from "@shared/api/children";
 import { analyzeReading } from "@shared/api/librarian";
-import type { KidsReadingAnalysis, ReadBookItem } from "@shared/api/schema";
+import type { ReadBookItem } from "@shared/api/schema";
 import { storage } from "@shared/lib/storage";
 import { trackEvent } from "@shared/lib/analytics";
 import BookRating from "@shared/ui/BookRating";
@@ -105,8 +105,11 @@ export default function SolutionScreen() {
   const [userReadBooks, setUserReadBooks] = useState<BookWithObservation[]>([]);
   const [readingAnalysisResult, setReadingAnalysisResult] = useState("");
   const [readingAnalysisLoading, setReadingAnalysisLoading] = useState(false);
-  // 서버 독서 성향 분석 결과(AI 코치 한마디와 함께 한 번에 받는다). 자녀가 바뀌면 지운다
-  const [analysisCache, setAnalysisCache] = useState<{ childId: string; result: KidsReadingAnalysis } | null>(null);
+  const [aiKeywords, setAiKeywords] = useState<string[]>([]);
+  // 늦게 도착한 응답이 다른 자녀·다른 분야의 화면을 덮어쓰지 않도록 요청 순번과 현재 자녀를 기억한다
+  const readBooksSeq = useRef(0);
+  const analysisBooksSeq = useRef(0);
+  const currentChildKey = useRef<string | null>(null);
 
   // 처음에는 기본 추천 도서 3권을 YES24 에서 병렬로 불러온다
   useEffect(() => {
@@ -143,9 +146,14 @@ export default function SolutionScreen() {
 
   const { user, children, isInitialized, activeChild: contextActiveChild, selectChild } = useAuth();
   const activeChild = contextActiveChild || (children.length > 0 ? children[0] : null);
+  const activeChildKey = activeChild ? String(activeChild.id) : null;
+  useEffect(() => {
+    currentChildKey.current = activeChildKey;
+  }, [activeChildKey]);
 
   // 장르별 추천 도서 불러오기(키즈 도서 검색, 서버가 어린이·유아·초등·청소년 분류만 내린다)
   const loadAnalysisBooks = async (query: string = "추천도서") => {
+    const seq = ++analysisBooksSeq.current;
     try {
       const age = activeChild?.age || 0;
       const childType = activeChild?.type || "";
@@ -154,18 +162,21 @@ export default function SolutionScreen() {
       const effectiveQuery = query === "추천도서" || query === "베스트셀러" ? (ageLabel === "유아" ? "유아 그림책" : `${ageLabel} 추천도서`) : `${ageLabel} ${toSearchQuery(query)}`;
 
       const res = await searchKidsBooks(effectiveQuery);
+      // 그 사이 다른 분야를 골랐거나 자녀를 바꿨으면 버린다
+      if (seq !== analysisBooksSeq.current) return;
       setAnalysisBooks(res.items.slice(0, 5).map(bookFromApi));
     } catch (e) {
       logWarn("Failed to load curated books", e);
     }
   };
 
-  // 실제 읽은 책으로 AI 독서코치 추천 분야 받기
-  const fetchAICoachRecommendation = async (books: BookWithObservation[]) => {
+  // AI 독서코치 추천 분야: 화면을 열 때는 나이별 기본 풀에서 고른다.
+  // AI 분석(reading-analysis, 회원당 10분 20회)은 '분석하기'를 눌렀을 때만 부르고, 그 결과로 코치 문구를 바꾼다.
+  const pickCoachFromPool = () => {
     const age = activeChild?.age || 0;
     const childType = activeChild?.type || "";
 
-    // 나이별 기본 추천 풀 (AI 실패 시 사용)
+    // 나이별 기본 추천 풀
     const toddlerPool = [
       { cat: "그림책", ment: "다채로운 색감과 따뜻한 이야기가 담긴 그림책으로 상상력을 키워주세요!" },
       { cat: "과학/자연", ment: "주변 동식물과 자연 현상에 대한 호기심을 자극하는 자연관찰 책을 추천해요!" },
@@ -189,32 +200,7 @@ export default function SolutionScreen() {
 
     const pool = age < 7 || childType === "유아" ? toddlerPool : age <= 10 || childType === "초등저학년" ? lowerElemPool : upperElemPool;
 
-    if (!books || books.length === 0) {
-      const randomIndex = Math.floor(Math.random() * pool.length);
-      const randomItem = pool[randomIndex] || pool[0];
-      if (randomItem) {
-        setAiCoachCategory(randomItem.cat);
-        setAiCoachMent(randomItem.ment);
-      }
-      return;
-    }
-
-    try {
-      // 서버가 최근 기록 5권(예스24 정보·별점·난이도·관찰 기록)으로 분석해 코치 한마디를 함께 준다
-      if (activeChild) {
-        const result = await analyzeReading(activeChild.id);
-        setAnalysisCache({ childId: String(activeChild.id), result });
-        setAiCoachCategory(result.recommendedCategory);
-        setAiCoachMent(result.coachingMessage);
-        return;
-      }
-    } catch (e) {
-      logWarn("Failed to fetch AI coach suggestions, using dynamic pool fallback", e);
-    }
-
-    // 실패 시 기본 풀에서 고른다
-    const randomIndex = Math.floor(Math.random() * pool.length);
-    const randomItem = pool[randomIndex] || pool[0];
+    const randomItem = pool[Math.floor(Math.random() * pool.length)] || pool[0];
     if (randomItem) {
       setAiCoachCategory(randomItem.cat);
       setAiCoachMent(randomItem.ment);
@@ -223,7 +209,11 @@ export default function SolutionScreen() {
 
   const fetchUserReadBooks = async () => {
     if (!user) return;
-    setAnalysisCache(null);
+    const seq = ++readBooksSeq.current;
+    const isStale = () => seq !== readBooksSeq.current;
+    // 자녀가 바뀌면 이전 자녀의 분석 결과를 지운다
+    setReadingAnalysisResult("");
+    setAiKeywords([]);
 
     // 등록된 자녀가 없으면 기본 통계
     if (!activeChild) {
@@ -236,6 +226,7 @@ export default function SolutionScreen() {
 
     try {
       const [summary, records] = await Promise.all([getReadBookSummary(activeChild.id), listAllReadBooks(activeChild.id, 300)]);
+      if (isStale()) return;
 
       // 책 정보에 해당 관찰 기록을 붙이고 중복 제거(최근 기록 유지)
       const uniqueMap = new Map<string, BookWithObservation>();
@@ -248,6 +239,7 @@ export default function SolutionScreen() {
       // 장르 통계용: 최근 책 몇 권만 예스24 분류를 확인한다(기록 응답에는 표준 카테고리만 있다)
       const isbnBooks = uniqueBooks.filter((b) => /^\d{13}$/.test(b.bookid)).slice(0, GENRE_LOOKUP_LIMIT);
       const details = await Promise.allSettled(isbnBooks.map((b) => getKidsBook(b.bookid)));
+      if (isStale()) return;
       const genreByIsbn = new Map<string, string>();
       details.forEach((d, i) => {
         if (d.status === "fulfilled") genreByIsbn.set(isbnBooks[i].bookid, displayCategory(d.value.sourceCategory, d.value.categoryCode));
@@ -334,8 +326,8 @@ export default function SolutionScreen() {
         }),
       );
 
-      // 5. AI 독서코치 추천 요청(기록이 있을 때만 서버 분석)
-      fetchAICoachRecommendation(totalCount > 0 ? uniqueBooks : []);
+      // 5. AI 독서코치 추천 분야(기본 풀)
+      pickCoachFromPool();
 
       // 6. 가장 많이 읽은 장르로 추천 도서 불러오기
       const topGenre = sortedGenres.length > 0 ? sortedGenres[0].label : "그림책";
@@ -361,7 +353,6 @@ export default function SolutionScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedCoachCategory]);
 
-  const [aiKeywords, setAiKeywords] = useState<string[]>([]);
 
   const getReadingAnalysis = async () => {
     if (userReadBooks.length === 0 || !activeChild) return;
@@ -371,13 +362,15 @@ export default function SolutionScreen() {
     const trackBase = { read_book_count: userReadBooks.length, has_observations: userReadBooks.slice(0, 5).some((b) => b._observation && Object.keys(b._observation).length > 0) };
     trackEvent("reading_analysis_run", { status: "start", ...trackBase });
 
+    const childKey = String(activeChild.id);
     try {
-      // 화면을 열 때 받은 분석이 있으면 그대로 쓴다(서버는 결과를 저장하지 않고, 경로마다 회원당 10분 20회)
-      const childKey = String(activeChild.id);
-      const result = analysisCache?.childId === childKey ? analysisCache.result : await analyzeReading(activeChild.id);
-      setAnalysisCache({ childId: childKey, result });
+      const result = await analyzeReading(activeChild.id);
+      // 분석 중에 자녀를 바꿨으면 버린다
+      if (currentChildKey.current !== childKey) return;
       setReadingAnalysisResult(result.summary);
       setAiKeywords(result.keywords);
+      setAiCoachCategory(result.recommendedCategory);
+      setAiCoachMent(result.coachingMessage);
       trackEvent("reading_analysis_run", { status: "complete", ...trackBase });
     } catch (error) {
       const message =
@@ -386,6 +379,7 @@ export default function SolutionScreen() {
           : error instanceof ApiError && (error.status === 429 || error.status === 503)
             ? "분석 요청이 많거나 잠시 연결이 원활하지 않아요. 잠시 후 다시 시도해 주세요."
             : "오류가 발생했습니다.";
+      if (currentChildKey.current !== childKey) return;
       setReadingAnalysisResult(message);
       trackEvent("reading_analysis_run", { status: "error", ...trackBase });
     } finally {

@@ -136,7 +136,7 @@ export interface LiteracyAssessment {
     scoring_version?: number;
     /** 서버에 저장되었는지 (게스트·자녀 미선택·저장 실패는 false) */
     saved?: boolean;
-    save_status?: "saved" | "guest" | "no_child" | "failed";
+    save_status?: "saved" | "failed";
     total_bli_score: number;
     bli_tier: string;
     weakest_area: string;
