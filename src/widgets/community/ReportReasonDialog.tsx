@@ -32,6 +32,7 @@ export default function ReportReasonDialog({ open, message, onCancel, onSubmit }
           <Text className="text-sm font-bold leading-relaxed text-gray-800">{message}</Text>
           <TextInput
             value={reason}
+            maxLength={1000}
             onChangeText={setReason}
             autoFocus
             multiline

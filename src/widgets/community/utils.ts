@@ -1,5 +1,3 @@
-import { storage } from "@shared/lib/storage";
-
 /** 'n분 전' 형식 상대 시간(기존 웹과 같은 규칙) */
 export const getRelativeTime = (dateStr: string) => {
   const now = new Date();
@@ -21,23 +19,4 @@ export const formatKoreanDate = (dateStr: string) => {
   const d = new Date(dateStr);
   if (Number.isNaN(d.getTime())) return "";
   return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일`;
-};
-
-/** 차단한 사용자 목록(기존 localStorage 'blocked_users' 키 그대로) */
-export const getBlockedUsers = (): string[] => {
-  try {
-    const parsed = JSON.parse(storage.getItemSync("blocked_users") || "[]");
-    return Array.isArray(parsed) ? parsed : [];
-  } catch (e) {
-    console.warn("Failed to parse blocked_users:", e);
-    return [];
-  }
-};
-
-export const addBlockedUser = (userId: string) => {
-  const blockedUsers = getBlockedUsers();
-  if (!blockedUsers.includes(userId)) {
-    blockedUsers.push(userId);
-    storage.setItem("blocked_users", JSON.stringify(blockedUsers));
-  }
 };

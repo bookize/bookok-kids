@@ -4,26 +4,34 @@ import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { ChevronRight, X } from "lucide-react-native";
-import { supabase } from "../lib/supabase";
+import { getCurrentPopup } from "../api/community";
+import type { PopupItem } from "../api/schema";
 import { storage } from "../lib/storage";
 import { openExternal } from "../lib/native";
-import type { Popup } from "../types";
+
+interface Props {
+  /** 팝업 API 는 로그인이 필요하다. 로그인했을 때만 불러온다 */
+  enabled?: boolean;
+}
 
 /** 관리자가 등록한 활성 팝업(최신 1개). '오늘 하루 보지 않기' 지원 */
-export default function MainPopup() {
+export default function MainPopup({ enabled = true }: Props) {
   const router = useRouter();
-  const [activePopup, setActivePopup] = useState<Popup | null>(null);
+  const [activePopup, setActivePopup] = useState<PopupItem | null>(null);
   const [isVisible, setIsVisible] = useState(false);
   const [anim] = useState(() => new Animated.Value(0));
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
+    if (!enabled) return;
     let isMounted = true;
     const fetchActivePopups = async () => {
-      const { data, error } = await supabase.from("popups").select("*").eq("is_active", true).order("created_at", { ascending: false }).limit(1);
+      // 사용 중이고 만료되지 않은 것 중 가장 최근 하나(없으면 null)
+      const popup = await getCurrentPopup()
+        .then((res) => res.popup)
+        .catch(() => null);
 
-      if (isMounted && !error && data && data.length > 0) {
-        const popup = data[0] as Popup;
+      if (isMounted && popup) {
 
         // 하루 숨김 확인
         const hideUntil = storage.getItemSync(`popup_hide_${popup.id}`);
@@ -45,7 +53,7 @@ export default function MainPopup() {
       isMounted = false;
       if (timerRef.current) clearTimeout(timerRef.current);
     };
-  }, []);
+  }, [enabled]);
 
   useEffect(() => {
     Animated.timing(anim, { toValue: isVisible ? 1 : 0, duration: 500, useNativeDriver: true }).start();
@@ -64,7 +72,7 @@ export default function MainPopup() {
   };
 
   const handleLink = () => {
-    const url = activePopup?.link_url;
+    const url = activePopup?.linkUrl;
     if (!url) return;
     // 앱 내부 경로는 라우터로, 그 외는 외부 브라우저로
     if (url.startsWith("/")) {
@@ -93,8 +101,8 @@ export default function MainPopup() {
         >
           {/* 이미지 영역 */}
           <View className="relative bg-gray-100" style={{ aspectRatio: 4 / 5 }}>
-            {activePopup.image_url ? (
-              <Image source={{ uri: activePopup.image_url }} accessibilityLabel={activePopup.title} contentFit="cover" style={{ width: "100%", height: "100%" }} />
+            {activePopup.imageUrl ? (
+              <Image source={{ uri: activePopup.imageUrl }} accessibilityLabel={activePopup.title} contentFit="cover" style={{ width: "100%", height: "100%" }} />
             ) : (
               <View className="w-full h-full items-center justify-center bg-[#E8F5E9]">
                 <Text className="text-6xl font-black italic opacity-20 text-brand">Book,ok</Text>
@@ -121,7 +129,7 @@ export default function MainPopup() {
             <Pressable onPress={handleHideForDay} accessibilityRole="button" className="flex-1 py-4 items-center justify-center">
               <Text className="text-xs font-bold text-gray-400">오늘 하루 보지 않기</Text>
             </Pressable>
-            {activePopup.link_url ? (
+            {activePopup.linkUrl ? (
               <Pressable onPress={handleLink} accessibilityRole="link" className="flex-1 py-4 bg-gray-900 rounded-2xl flex-row items-center justify-center gap-2 active:bg-black">
                 <Text className="text-white font-black text-xs">자세히 보기</Text>
                 <ChevronRight size={14} color="#FFFFFF" />

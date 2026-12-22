@@ -574,7 +574,7 @@ export default function HomeContent() {
         }}
       />
 
-      <MainPopup />
+      <MainPopup enabled={!!user} />
     </View>
   );
 }
