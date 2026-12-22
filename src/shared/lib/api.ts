@@ -1,5 +1,4 @@
 import { getFirebaseIdToken } from "./firebase";
-import { supabaseAnonKey } from "./supabase";
 import { apiUrl, setAuthTokenProvider } from "./apiClient";
 
 /**
@@ -59,19 +58,4 @@ export async function authFetch(pathOrUrl: string, options: ApiFetchOptions = {}
     }
   }
   return res;
-}
-
-/**
- * 전환기용 fetch 래퍼.
- * - Supabase Edge Function(`/functions/v1/`) 호출이면 apikey·Authorization 헤더를 채운다.
- * - bookok-api 호출이면 `authFetch`를 사용한다.
- */
-export async function safeFetch(url: string, options: { method?: string; headers?: Record<string, string>; body?: string } = {}) {
-  const headers: Record<string, string> = { ...(options.headers || {}) };
-  if (url.includes("/functions/v1/")) {
-    if (!headers.apikey) headers.apikey = supabaseAnonKey;
-    if (!headers.Authorization && !headers.authorization) headers.Authorization = `Bearer ${supabaseAnonKey}`;
-    return fetch(url, { ...options, headers });
-  }
-  return authFetch(url, options);
 }

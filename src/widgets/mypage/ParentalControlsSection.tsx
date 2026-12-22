@@ -1,10 +1,8 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { ShieldCheck } from "lucide-react-native";
-import { supabase } from "@shared/lib/supabase";
 import { storage } from "@shared/lib/storage";
 import { useToast } from "@shared/ui/Toast";
-import { useAuth } from "@features/auth/AuthContext";
 import ParentalGateModal, { PARENTAL_PIN_KEY } from "@shared/ui/ParentalGateModal";
 import PinChangeModal from "./PinChangeModal";
 import { cardShadow } from "./styles";
@@ -14,36 +12,17 @@ export const PARENTAL_SOCIAL_KEY = "bookok_parental_social_enabled";
 
 /** 자녀 보호 기능 설정(Google Play 가족 정책): 소셜 기능 토글 + 보호자 PIN */
 export default function ParentalControlsSection() {
-  const { user } = useAuth();
   const toast = useToast();
-  const metaSocial = (user?.user_metadata?.is_social_enabled as boolean | undefined) ?? null;
-  const [isSocialEnabled, setIsSocialEnabled] = useState(() => (typeof metaSocial === "boolean" ? metaSocial : storage.getItemSync(PARENTAL_SOCIAL_KEY) !== "false"));
+  // 보호자 설정은 이 기기에만 저장한다(예전 Supabase 계정 메타데이터 동기화는 bookok-api 전환으로 뺐다)
+  const [isSocialEnabled, setIsSocialEnabled] = useState(() => storage.getItemSync(PARENTAL_SOCIAL_KEY) !== "false");
   const [showParentalGate, setShowParentalGate] = useState(false);
   const [showPinChangeModal, setShowPinChangeModal] = useState(false);
   const [newPinInput, setNewPinInput] = useState("");
-
-  // 계정(user_metadata)에 저장된 값이 바뀌면 화면에 반영(렌더 중 이전 값 비교)
-  const [prevMetaSocial, setPrevMetaSocial] = useState(metaSocial);
-  if (metaSocial !== prevMetaSocial) {
-    setPrevMetaSocial(metaSocial);
-    if (typeof metaSocial === "boolean") setIsSocialEnabled(metaSocial);
-  }
-
-  // 계정 값을 기기 저장소에도 맞춘다
-  useEffect(() => {
-    const meta = user?.user_metadata;
-    if (!meta) return;
-    if (meta.parental_pin) storage.setItem(PARENTAL_PIN_KEY, String(meta.parental_pin));
-    if (typeof meta.is_social_enabled === "boolean") storage.setItem(PARENTAL_SOCIAL_KEY, String(meta.is_social_enabled));
-  }, [user]);
 
   const handleParentalGateSuccess = async () => {
     const nextValue = !isSocialEnabled;
     setIsSocialEnabled(nextValue);
     storage.setItem(PARENTAL_SOCIAL_KEY, String(nextValue));
-    if (user) {
-      await supabase.auth.updateUser({ data: { is_social_enabled: nextValue } }).catch((e) => console.warn("Supabase user_metadata sync error:", e));
-    }
     toast.success(nextValue ? "자녀의 커뮤니티 소셜 기능이 활성화되었습니다." : "자녀의 커뮤니티 소셜 기능이 제한(차단)되었습니다.");
   };
 
@@ -54,10 +33,7 @@ export default function ParentalControlsSection() {
     }
     const pin = newPinInput.trim();
     storage.setItem(PARENTAL_PIN_KEY, pin);
-    if (user) {
-      await supabase.auth.updateUser({ data: { parental_pin: pin } }).catch((e) => console.warn("Supabase user_metadata sync error:", e));
-    }
-    toast.success("보호자 비밀번호가 Supabase 계정에 저장되었습니다.");
+    toast.success("보호자 비밀번호가 이 기기에 저장되었습니다.");
     setShowPinChangeModal(false);
     setNewPinInput("");
   };
