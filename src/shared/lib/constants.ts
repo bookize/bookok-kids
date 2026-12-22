@@ -1,3 +1,5 @@
+import type { KidsRankingAge } from '@shared/api/books';
+
 export const MENU_CONFIG = {
     intro: { label: '북콕 소개', sub: ['북콕 서비스', '북콕 비전'] },
     rec: { label: '도서 추천', sub: ['사서 추천', '연령별 추천 도서', '수상 도서작', '기타 자료실'] },
@@ -10,7 +12,8 @@ export const MENU_CONFIG = {
  * - query: 키즈 도서 검색어(GET /api/v1/kids/books?q=)
  * - rankingAge: 예스24 연령 카테고리 베스트셀러·신간(GET /api/v1/kids/books/rankings?age=)
  */
-export type RecommendationRankingAge = 'child' | 'toddler' | 'age_0_3' | 'age_4_6' | 'grade_1_2' | 'grade_5_6';
+/** 계약(openapi)의 rankings age 값 */
+export type RecommendationRankingAge = KidsRankingAge;
 export interface RecommendationTab {
     label: string;
     query?: string;

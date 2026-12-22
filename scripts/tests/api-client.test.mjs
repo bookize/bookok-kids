@@ -202,3 +202,11 @@ test("getAuthHeaders 는 토큰이 있을 때만 Authorization 을 준다", asyn
   api.setAuthTokenProvider(async () => "img");
   assert.deepEqual(await api.getAuthHeaders(), { Authorization: "Bearer img" });
 });
+
+test("fillPath 는 경로 변수를 인코딩해 채우고, 빠지면 요청 전에 오류를 낸다", () => {
+  assert.equal(api.fillPath("/api/v1/kids/children/{child_id}/read-books", { child_id: 42 }), "/api/v1/kids/children/42/read-books");
+  assert.equal(api.fillPath("/api/v1/kids/books/{isbn}", { isbn: "a/b c" }), "/api/v1/kids/books/a%2Fb%20c");
+  assert.equal(api.fillPath("/api/v1/kids/children", undefined), "/api/v1/kids/children");
+  assert.throws(() => api.fillPath("/api/v1/kids/posts/{post_id}", {}), /post_id/);
+  assert.throws(() => api.fillPath("/api/v1/kids/posts/{post_id}", { post_id: "" }), /post_id/);
+});

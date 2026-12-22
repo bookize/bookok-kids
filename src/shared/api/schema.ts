@@ -796,3 +796,193 @@ export interface UpdateGoalRequest {
 export interface UpdateMeRequest {
   nickname: string;
 }
+
+/** 키즈 앱이 쓰는 bookok-api 경로의 계약. 키는 openapi 경로 그대로, 메서드는 소문자 */
+export interface ApiPaths {
+  "/api/v1/books": {
+    /** 도서 검색 */
+    get: { query: { q: string; page?: number }; response: BookSearchResponse };
+  };
+  "/api/v1/books/{isbn}": {
+    /** 도서 상세 */
+    get: { path: { isbn: string }; response: BookDetailItem };
+  };
+  "/api/v1/books/{isbn}/libraries": {
+    /** 주변 도서관 소장·대출 가능 여부 */
+    get: { path: { isbn: string }; query: { region: string }; response: LibrariesResponse };
+  };
+  "/api/v1/books/rankings": {
+    /** 홈 베스트셀러·신간 */
+    get: { query?: { kind?: "bestseller" | "new" }; response: BookListResponse };
+  };
+  "/api/v1/kids/blocks": {
+    /** 차단한 회원 목록 */
+    get: { response: BlockListResponse };
+    /** 작성자 차단 */
+    post: { body: CreateBlockRequest; response: void };
+  };
+  "/api/v1/kids/blocks/{block_id}": {
+    /** 차단 해제 */
+    delete: { path: { block_id: number | string }; response: void };
+  };
+  "/api/v1/kids/books": {
+    /** 키즈 도서 검색 */
+    get: { query: { q: string; page?: number }; response: KidsBookSearchResponse };
+  };
+  "/api/v1/kids/books/{isbn}": {
+    /** 키즈 도서 상세 */
+    get: { path: { isbn: string }; response: KidsBookDetail };
+  };
+  "/api/v1/kids/books/{isbn13}/reviews": {
+    /** 책 서평 목록 */
+    get: { path: { isbn13: string }; query?: { limit?: number; cursor?: string | null }; response: ReviewListResponse };
+    /** 서평 쓰기 */
+    post: { path: { isbn13: string }; body: CreateReviewRequest; response: ReviewItem };
+  };
+  "/api/v1/kids/books/rankings": {
+    /** 키즈 홈 베스트셀러·신간 */
+    get: { query?: { kind?: "bestseller" | "new"; age?: "child" | "toddler" | "age_0_3" | "age_4_6" | "grade_1_2" | "grade_5_6" }; response: KidsBookListResponse };
+  };
+  "/api/v1/kids/children": {
+    /** 내 자녀 목록 */
+    get: { response: ChildResponse[] };
+    /** 자녀 추가 */
+    post: { body: CreateChildRequest; response: ChildResponse };
+  };
+  "/api/v1/kids/children/{child_id}": {
+    /** 자녀 정보 수정 */
+    patch: { path: { child_id: number | string }; body: UpdateChildRequest; response: ChildResponse };
+    /** 자녀 삭제 */
+    delete: { path: { child_id: number | string }; response: void };
+  };
+  "/api/v1/kids/children/{child_id}/consult": {
+    /** 자녀 독서 고민 상담 */
+    post: { path: { child_id: number | string }; body: KidsConsultRequest; response: KidsLibrarianReply };
+  };
+  "/api/v1/kids/children/{child_id}/literacy/assessments": {
+    /** 자녀 문해력 진단 이력 */
+    get: { path: { child_id: number | string }; query?: { limit?: number; cursor?: string | null }; response: AssessmentListResponse };
+    /** 문해력 진단 제출(채점·저장) */
+    post: { path: { child_id: number | string }; body: SubmitRequest; response: Assessment };
+  };
+  "/api/v1/kids/children/{child_id}/literacy/sessions": {
+    /** 문해력 진단 시작 */
+    post: { path: { child_id: number | string }; body: StartSessionRequest; response: StartSessionResponse };
+  };
+  "/api/v1/kids/children/{child_id}/literacy/word-answers": {
+    /** 낱말 문항 답 확인 */
+    post: { path: { child_id: number | string }; body: CheckWordRequest; response: CheckWordResponse };
+  };
+  "/api/v1/kids/children/{child_id}/read-books": {
+    /** 자녀 독서 기록 목록 */
+    get: { path: { child_id: number | string }; query?: { limit?: number; cursor?: string | null; isbn13?: string | null }; response: ReadBookListResponse };
+    /** 자녀 독서 기록 등록 */
+    post: { path: { child_id: number | string }; body: CreateReadBookRequest; response: ReadBookItem };
+  };
+  "/api/v1/kids/children/{child_id}/read-books/summary": {
+    /** 자녀 독서 기록 요약 */
+    get: { path: { child_id: number | string }; response: ReadBookSummary };
+  };
+  "/api/v1/kids/children/{child_id}/reading-analysis": {
+    /** 자녀 독서 성향 분석 */
+    post: { path: { child_id: number | string }; response: KidsReadingAnalysis };
+  };
+  "/api/v1/kids/children/{child_id}/reading-goals": {
+    /** 자녀 독서 목표 목록 */
+    get: { path: { child_id: number | string }; query?: { active?: boolean | null }; response: KidsGoalListResponse };
+    /** 자녀 독서 목표 추가 */
+    post: { path: { child_id: number | string }; body: CreateGoalRequest; response: KidsGoalItem };
+  };
+  "/api/v1/kids/children/{child_id}/reading-plan": {
+    /** 자녀 4주 독서 플랜 */
+    post: { path: { child_id: number | string }; body: KidsPlanRequest; response: KidsReadingPlan };
+  };
+  "/api/v1/kids/children/{child_id}/recommendations": {
+    /** 자녀 맞춤 추천 도서 */
+    get: { path: { child_id: number | string }; query?: { sort?: "popular" | "latest" }; response: KidsRecommendationResponse };
+  };
+  "/api/v1/kids/comments/{comment_id}": {
+    /** 내 댓글 지우기 */
+    delete: { path: { comment_id: number | string }; response: void };
+  };
+  "/api/v1/kids/community/images": {
+    /** 커뮤니티 이미지 올리기 */
+    post: { rawBody: { contentType: "image/jpeg" | "image/png" }; response: ImageUploadResponse };
+  };
+  "/api/v1/kids/librarian/messages": {
+    /** 키즈 AI 사서에게 말 걸기 */
+    post: { body: KidsLibrarianRequest; response: KidsLibrarianReply };
+  };
+  "/api/v1/kids/popups/current": {
+    /** 첫 화면 팝업 */
+    get: { response: CurrentPopupResponse };
+  };
+  "/api/v1/kids/posts": {
+    /** 커뮤니티 글 목록 */
+    get: { query?: { category?: "유아동 독서 고민" | "유아동 교육 고민" | "자유게시판" | null; sort?: "latest" | "popular"; q?: string | null; page?: number }; response: PostListResponse };
+    /** 커뮤니티 글쓰기 */
+    post: { body: CreatePostRequest; response: PostDetail };
+  };
+  "/api/v1/kids/posts/{post_id}": {
+    /** 커뮤니티 글 상세 */
+    get: { path: { post_id: number | string }; response: PostDetail };
+    /** 내 글 지우기 */
+    delete: { path: { post_id: number | string }; response: void };
+  };
+  "/api/v1/kids/posts/{post_id}/comments": {
+    /** 댓글 목록 */
+    get: { path: { post_id: number | string }; query?: { limit?: number; cursor?: number | null }; response: CommentListResponse };
+    /** 댓글·답글 쓰기 */
+    post: { path: { post_id: number | string }; body: CreateCommentRequest; response: CommentItem };
+  };
+  "/api/v1/kids/posts/{post_id}/image": {
+    /** 커뮤니티 글 이미지 */
+    get: { path: { post_id: number | string }; response: Blob };
+  };
+  "/api/v1/kids/posts/{post_id}/like": {
+    /** 좋아요 */
+    put: { path: { post_id: number | string }; response: LikeResponse };
+    /** 좋아요 취소 */
+    delete: { path: { post_id: number | string }; response: LikeResponse };
+  };
+  "/api/v1/kids/reading-goals/{goal_id}": {
+    /** 자녀 독서 목표 수정 */
+    patch: { path: { goal_id: string }; body: UpdateGoalRequest; response: KidsGoalItem };
+    /** 자녀 독서 목표 삭제 */
+    delete: { path: { goal_id: string }; response: void };
+  };
+  "/api/v1/kids/reports": {
+    /** 내 신고·문의 목록 */
+    get: { query?: { limit?: number; cursor?: string | null }; response: ReportListResponse };
+    /** 신고·문의 */
+    post: { body: CreateReportRequest; response: ReportItem };
+  };
+  "/api/v1/kids/scraps": {
+    /** 내 찜 목록 */
+    get: { query?: { limit?: number; cursor?: string | null; isbn13?: string | null }; response: ScrapListResponse };
+  };
+  "/api/v1/kids/scraps/{isbn13}": {
+    /** 찜하기 */
+    put: { path: { isbn13: string }; response: void };
+    /** 찜 해제 */
+    delete: { path: { isbn13: string }; response: void };
+  };
+  "/api/v1/me": {
+    /** Get Me */
+    get: { response: MeResponse };
+    /** Update Me */
+    patch: { body: UpdateMeRequest; response: MeResponse };
+    /** Delete Me */
+    delete: { body?: DeleteMeRequest | null; response: DeletionResponse };
+  };
+  "/api/v1/me/consents": {
+    /** List Consents */
+    get: { response: ConsentResponse[] };
+    /** Add Consent */
+    post: { body: ConsentRequest; response: ConsentResponse };
+  };
+  "/api/v1/me/restore": {
+    /** Restore Me */
+    post: { response: MeResponse };
+  };
+}

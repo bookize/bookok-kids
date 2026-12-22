@@ -1,27 +1,13 @@
 /**
  * 자녀·독서 기록·독서 목표 API (bookok-api /api/v1/kids/children/*, /api/v1/kids/reading-goals/*)
  */
-import { apiRequest } from "@shared/lib/api";
+import { api } from "./client";
 import { calculateExactAge } from "@shared/lib/age-utils";
 import type { Child } from "@shared/types";
-import type {
-  ChildResponse,
-  CreateChildRequest,
-  CreateGoalRequest,
-  CreateReadBookRequest,
-  KidsGoalItem,
-  KidsGoalListResponse,
-  ReadBookItem,
-  ReadBookListResponse,
-  ReadBookSummary,
-  UpdateChildRequest,
-  UpdateGoalRequest,
-} from "./schema";
+import type { ChildResponse, CreateChildRequest, CreateGoalRequest, CreateReadBookRequest, ReadBookItem, ReadBookListResponse, UpdateChildRequest, UpdateGoalRequest } from "./schema";
 
 /** 자녀 id. 서버는 정수, 앱의 Child.id 는 문자열이라 둘 다 받는다. */
 export type ChildId = string | number;
-
-const childPath = (childId: ChildId) => `/api/v1/kids/children/${encodeURIComponent(String(childId))}`;
 
 /**
  * 자녀 추가 때 함께 보내는 법정대리인(보호자) 동의 버전.
@@ -31,13 +17,13 @@ export const GUARDIAN_CONSENT_VERSION = "2026-05-11";
 
 /* ───────────── 자녀 ───────────── */
 
-export const listChildren = () => apiRequest<ChildResponse[]>("/api/v1/kids/children");
+export const listChildren = () => api.get("/api/v1/kids/children");
 
-export const createChild = (body: CreateChildRequest) => apiRequest<ChildResponse>("/api/v1/kids/children", { method: "POST", body });
+export const createChild = (body: CreateChildRequest) => api.post("/api/v1/kids/children", { body });
 
-export const updateChild = (childId: ChildId, body: UpdateChildRequest) => apiRequest<ChildResponse>(childPath(childId), { method: "PATCH", body });
+export const updateChild = (childId: ChildId, body: UpdateChildRequest) => api.patch("/api/v1/kids/children/{child_id}", { path: { child_id: childId }, body });
 
-export const deleteChild = (childId: ChildId) => apiRequest(childPath(childId), { method: "DELETE" });
+export const deleteChild = (childId: ChildId) => api.delete("/api/v1/kids/children/{child_id}", { path: { child_id: childId } });
 
 /** 서버 자녀 응답 → 앱 화면이 쓰는 Child 모양(AuthContext·화면 공용). */
 export function childFromApi(c: ChildResponse): Child {
@@ -67,7 +53,7 @@ export function pickObservation(observations?: Record<string, string> | null): R
 }
 
 export const listReadBooks = (childId: ChildId, query: { limit?: number; cursor?: string | null; isbn13?: string | null } = {}) =>
-  apiRequest<ReadBookListResponse>(`${childPath(childId)}/read-books`, { query });
+  api.get("/api/v1/kids/children/{child_id}/read-books", { path: { child_id: childId }, query });
 
 /** 커서를 따라 끝까지(또는 max 권까지) 모은다. */
 export async function listAllReadBooks(childId: ChildId, max = 500): Promise<ReadBookItem[]> {
@@ -81,20 +67,19 @@ export async function listAllReadBooks(childId: ChildId, max = 500): Promise<Rea
   return items.slice(0, max);
 }
 
-export const createReadBook = (childId: ChildId, body: CreateReadBookRequest) => apiRequest<ReadBookItem>(`${childPath(childId)}/read-books`, { method: "POST", body });
+export const createReadBook = (childId: ChildId, body: CreateReadBookRequest) => api.post("/api/v1/kids/children/{child_id}/read-books", { path: { child_id: childId }, body });
 
-export const getReadBookSummary = (childId: ChildId) => apiRequest<ReadBookSummary>(`${childPath(childId)}/read-books/summary`);
+export const getReadBookSummary = (childId: ChildId) => api.get("/api/v1/kids/children/{child_id}/read-books/summary", { path: { child_id: childId } });
 
 /** 기록 제목: 책 기록은 예스24 제목, 챌린지는 입력한 제목 */
 export const readBookTitle = (item: ReadBookItem) => item.book?.title || item.challengeTitle || "";
 
 /* ───────────── 독서 목표 ───────────── */
 
-export const listReadingGoals = (childId: ChildId, active?: boolean) => apiRequest<KidsGoalListResponse>(`${childPath(childId)}/reading-goals`, { query: { active } });
+export const listReadingGoals = (childId: ChildId, active?: boolean) => api.get("/api/v1/kids/children/{child_id}/reading-goals", { path: { child_id: childId }, query: { active } });
 
-export const createReadingGoal = (childId: ChildId, body: CreateGoalRequest) => apiRequest<KidsGoalItem>(`${childPath(childId)}/reading-goals`, { method: "POST", body });
+export const createReadingGoal = (childId: ChildId, body: CreateGoalRequest) => api.post("/api/v1/kids/children/{child_id}/reading-goals", { path: { child_id: childId }, body });
 
-export const updateReadingGoal = (goalId: string, body: UpdateGoalRequest) =>
-  apiRequest<KidsGoalItem>(`/api/v1/kids/reading-goals/${encodeURIComponent(goalId)}`, { method: "PATCH", body });
+export const updateReadingGoal = (goalId: string, body: UpdateGoalRequest) => api.patch("/api/v1/kids/reading-goals/{goal_id}", { path: { goal_id: goalId }, body });
 
-export const deleteReadingGoal = (goalId: string) => apiRequest(`/api/v1/kids/reading-goals/${encodeURIComponent(goalId)}`, { method: "DELETE" });
+export const deleteReadingGoal = (goalId: string) => api.delete("/api/v1/kids/reading-goals/{goal_id}", { path: { goal_id: goalId } });
