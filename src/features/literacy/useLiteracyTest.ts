@@ -30,6 +30,8 @@ interface SavedProgress {
   passage: LiteracyPassage;
   questions: LiteracyQuestion[];
   sessionToken?: string;
+  /** 세션을 받은 시각(ms). 서버 세션은 2시간 유효 */
+  sessionStartedAt?: number;
   step: "words" | "reading" | "quiz";
   wordQuestions?: LiteracyQuestion[];
   wordResults?: Record<string, LiteracyWordCheckResult>;
@@ -57,10 +59,9 @@ export function clearLiteracyProgress() {
   }
 }
 
-/** 서버 세션 토큰(passageId|user|issuedAt|nonce|sig)의 발급 시각이 유효 기간 안인지 확인 */
-function isTokenFresh(token?: string): boolean {
-  const issuedAt = Number(token?.split("|")[2]);
-  return Number.isFinite(issuedAt) && Date.now() - issuedAt < SESSION_TTL_MS - 5 * 60 * 1000;
+/** 세션을 받은 시각이 유효 기간(2시간, 5분 여유) 안인지 확인 */
+function isSessionFresh(token?: string, startedAt?: number): boolean {
+  return Boolean(token) && typeof startedAt === "number" && Date.now() - startedAt < SESSION_TTL_MS - 5 * 60 * 1000;
 }
 
 interface UseLiteracyTestOptions {
@@ -82,6 +83,7 @@ export function useLiteracyTest({ activeChild, targetGrade, ready, onLoadFailed 
   const [wordIdx, setWordIdx] = useState(0);
   const [wordPendingId, setWordPendingId] = useState<string | null>(null);
   const [sessionToken, setSessionToken] = useState<string | undefined>(undefined);
+  const [sessionStartedAt, setSessionStartedAt] = useState<number | undefined>(undefined);
   const [readingSeconds, setReadingSeconds] = useState(0);
   const [skimWarned, setSkimWarned] = useState(false);
   const [currentQIdx, setCurrentQIdx] = useState(0);
@@ -122,7 +124,7 @@ export function useLiteracyTest({ activeChild, targetGrade, ready, onLoadFailed 
     async (forceNew = false) => {
       // 앱 전환·재시작으로 끊긴 진행 중 진단 복원
       const saved = forceNew ? null : readProgress();
-      if (saved && saved.grade === targetGrade && saved.childId === childKey && isTokenFresh(saved.sessionToken)) {
+      if (saved && saved.grade === targetGrade && saved.childId === childKey && isSessionFresh(saved.sessionToken, saved.sessionStartedAt)) {
         setPassage(saved.passage);
         setQuestions(saved.questions);
         setWordQuestions(saved.wordQuestions || []);
@@ -130,6 +132,7 @@ export function useLiteracyTest({ activeChild, targetGrade, ready, onLoadFailed 
         setWordIdx(saved.wordIdx || 0);
         setWordPendingId(null);
         setSessionToken(saved.sessionToken);
+        setSessionStartedAt(saved.sessionStartedAt);
         setReadingSeconds(saved.readingSeconds);
         setCurrentQIdx(Math.min(saved.currentQIdx, saved.questions.length - 1));
         setSelectedOptions(saved.selectedOptions);
@@ -148,15 +151,14 @@ export function useLiteracyTest({ activeChild, targetGrade, ready, onLoadFailed 
       try {
         const res = await startLiteracyTest({
           childId: activeChild?.id,
-          childAge: activeChild?.age,
           gradeLevel: targetGrade,
-          preferredTopics: activeChild?.preferred_topics || [],
         });
         setPassage(res.passage);
         setQuestions(res.questions);
         const words = res.word_questions || [];
         setWordQuestions(words);
         setSessionToken(res.session_token);
+        setSessionStartedAt(Date.now());
         // 낱말 퀴즈가 준비된 학년은 지문 없이 바로 푸는 문제부터 시작한다
         setStep(words.length > 0 ? "words" : "reading");
         trackEvent("literacy_start", {
@@ -169,9 +171,9 @@ export function useLiteracyTest({ activeChild, targetGrade, ready, onLoadFailed 
         onLoadFailedRef.current();
       }
     },
-    // activeChild는 id/나이/관심사만 사용하므로 해당 값 변화에만 반응한다
+    // activeChild는 id만 보낸다. 관심사가 바뀌면 서버가 고르는 지문이 달라지므로 다시 불러온다
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [targetGrade, childKey, activeChild?.age, topicsKey],
+    [targetGrade, childKey, topicsKey],
   );
 
   useEffect(() => {
@@ -214,6 +216,7 @@ export function useLiteracyTest({ activeChild, targetGrade, ready, onLoadFailed 
         wordResults,
         wordIdx,
         sessionToken,
+        sessionStartedAt,
         step,
         readingSeconds,
         currentQIdx,
@@ -224,7 +227,7 @@ export function useLiteracyTest({ activeChild, targetGrade, ready, onLoadFailed 
     } catch {
       // 저장 실패는 진단 진행에 영향을 주지 않는다
     }
-  }, [step, passage, questions, wordQuestions, wordResults, wordIdx, sessionToken, readingSeconds, currentQIdx, selectedOptions, questionTimes, childKey, targetGrade]);
+  }, [step, passage, questions, wordQuestions, wordResults, wordIdx, sessionToken, sessionStartedAt, readingSeconds, currentQIdx, selectedOptions, questionTimes, childKey, targetGrade]);
 
   // 문항별 풀이 시간 측정 시작
   useEffect(() => {
@@ -258,7 +261,7 @@ export function useLiteracyTest({ activeChild, targetGrade, ready, onLoadFailed 
     setWordPendingId(question.id);
     try {
       const result = await checkLiteracyWord({
-        passageId: passage.id,
+        childId: activeChild?.id,
         sessionToken,
         questionId: question.id,
         selected: optionIdx,
@@ -334,7 +337,6 @@ export function useLiteracyTest({ activeChild, targetGrade, ready, onLoadFailed 
         const answered = typeof choice === "number";
         return {
           question_id: q.id,
-          area: q.area,
           selected: answered ? choice : UNSURE_OPTION,
           unsure: answered && choice === UNSURE_OPTION,
           time_spent_sec: finalTimes[q.id] || 0,
@@ -343,12 +345,9 @@ export function useLiteracyTest({ activeChild, targetGrade, ready, onLoadFailed 
 
       const result = await submitLiteracyTest({
         childId: activeChild?.id || null,
-        passageId: passage.id,
         sessionToken,
-        gradeLevel: passage.grade_level,
         readingTimeSeconds: Math.max(readingSeconds, 8),
         answers: answersPayload,
-        preferredTopics: activeChild?.preferred_topics || [],
       });
 
       clearLiteracyProgress();
