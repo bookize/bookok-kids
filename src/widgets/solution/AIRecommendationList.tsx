@@ -3,10 +3,9 @@ import { Pressable, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { AlertCircle, BarChart3, Sparkles, TrendingUp } from "lucide-react-native";
 import { Book } from "@shared/types";
-import { toBook } from "@shared/lib/book-mapper";
 import BookGrid from "@features/books/BookGrid";
-import { supabaseAnonKey, supabaseUrl } from "@shared/lib/supabase";
-import { safeFetch } from "@shared/lib/api";
+import { ApiError } from "@shared/lib/api";
+import { bookFromApi, searchKidsBooks } from "@shared/api/books";
 import Skeleton from "@shared/ui/Skeleton";
 import { BUTTON_SHADOW, CARD_SHADOW } from "./styles";
 
@@ -21,16 +20,16 @@ interface GenreDistribution {
   percentage: number;
 }
 
-// 주요 장르 카테고리 매핑
-const GENRE_CATEGORIES: Record<string, { keywords: string[]; label: string; categoryId: string }> = {
-  창작동화: { keywords: ["창작동화", "동화", "문학"], label: "창작/문학", categoryId: "1108" },
-  과학: { keywords: ["과학", "자연", "실험"], label: "과학/자연", categoryId: "1137" },
-  역사: { keywords: ["역사", "인물", "위인"], label: "역사/인물", categoryId: "1109" },
-  예술: { keywords: ["예술", "음악", "미술", "그림"], label: "예술/음악", categoryId: "1177" },
-  사회: { keywords: ["사회", "직업", "경제"], label: "사회/경제", categoryId: "1181" },
-  철학: { keywords: ["철학", "사고력", "인성"], label: "철학/인성", categoryId: "1132" },
-  수학: { keywords: ["수학", "논리", "숫자"], label: "수학/논리", categoryId: "1175" },
-  영어: { keywords: ["영어", "English", "외국어"], label: "영어/외국어", categoryId: "1186" },
+// 주요 장르 매핑(균형 추천은 키즈 도서 검색어로 찾는다. 서버가 어린이·유아·초등·청소년 분류만 내린다)
+const GENRE_CATEGORIES: Record<string, { keywords: string[]; label: string; query: string }> = {
+  창작동화: { keywords: ["창작동화", "동화", "문학"], label: "창작/문학", query: "어린이 창작동화" },
+  과학: { keywords: ["과학", "자연", "실험"], label: "과학/자연", query: "어린이 과학" },
+  역사: { keywords: ["역사", "인물", "위인"], label: "역사/인물", query: "어린이 역사" },
+  예술: { keywords: ["예술", "음악", "미술", "그림"], label: "예술/음악", query: "어린이 예술" },
+  사회: { keywords: ["사회", "직업", "경제"], label: "사회/경제", query: "어린이 사회" },
+  철학: { keywords: ["철학", "사고력", "인성"], label: "철학/인성", query: "어린이 철학" },
+  수학: { keywords: ["수학", "논리", "숫자"], label: "수학/논리", query: "어린이 수학" },
+  영어: { keywords: ["영어", "English", "외국어"], label: "영어/외국어", query: "어린이 영어" },
 };
 
 // 모든 장르 목록
@@ -107,29 +106,13 @@ export default function AIRecommendationList({ keywords, readBooks = [] }: AIRec
         setMissingGenres(missing);
 
         // 2. 선호 장르 기반 추천 (기존 키워드 + 선호 장르, 읽은 책 제외)
-        const query = keywords.slice(0, 2).join(" ");
-        const preferredResponse = await safeFetch(`${supabaseUrl}/functions/v1/recommendations`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            apikey: supabaseAnonKey,
-          },
-          body: JSON.stringify({ query: query, categoryId: "1108", sort: "SalesPoint", maxResults: 16 }),
-        });
-        let preferredData = null;
-        let preferredError = null;
-        if (!preferredResponse.ok) {
-          preferredError = new Error(`HTTP error! status: ${preferredResponse.status}`);
-        } else {
-          preferredData = await preferredResponse.json();
-        }
-
-        if (!isMounted) return;
-        if (!preferredError && preferredData) {
-          if (preferredData.item) {
-            const mapped: Book[] = filterUnread(preferredData.item.map(toBook));
-            setPreferredBooks(mapped);
-          }
+        const query = keywords.slice(0, 2).join(" ").slice(0, 100);
+        try {
+          const preferred = await searchKidsBooks(query);
+          if (!isMounted) return;
+          setPreferredBooks(filterUnread(preferred.items.map(bookFromApi)).slice(0, 16));
+        } catch (e) {
+          if (!(e instanceof ApiError && e.status === 401)) console.warn("Preferred books error:", e instanceof ApiError ? `${e.status} ${e.code}` : e);
         }
 
         // 3. 부족한 장르 기반 균형 추천 (읽은 책 제외)
@@ -141,35 +124,17 @@ export default function AIRecommendationList({ keywords, readBooks = [] }: AIRec
             const config = GENRE_CATEGORIES[genre];
             if (!config) continue;
 
-            const balancedResponse = await safeFetch(`${supabaseUrl}/functions/v1/recommendations`, {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                apikey: supabaseAnonKey,
-              },
-              body: JSON.stringify({ query: config.keywords[0], categoryId: config.categoryId, sort: "SalesPoint", maxResults: 8 }),
-            });
-            let balancedData = null;
-            let balancedError = null;
-            if (!balancedResponse.ok) {
-              balancedError = new Error(`HTTP error! status: ${balancedResponse.status}`);
-            } else {
-              balancedData = await balancedResponse.json();
-            }
-
-            if (!isMounted) return;
-            if (!balancedError && balancedData) {
-              if (balancedData.item) {
-                const mapped: Book[] = filterUnread(balancedData.item.map(toBook)).slice(0, 2);
-                balancedBooksResult.push(...mapped);
-              }
+            try {
+              const balanced = await searchKidsBooks(config.query);
+              if (!isMounted) return;
+              balancedBooksResult.push(...filterUnread(balanced.items.map(bookFromApi)).slice(0, 2));
+            } catch (e) {
+              if (!(e instanceof ApiError && e.status === 401)) console.warn("Balanced books error:", e instanceof ApiError ? `${e.status} ${e.code}` : e);
             }
           }
 
           setBalancedBooks(balancedBooksResult);
         }
-      } catch (err) {
-        console.error(err);
       } finally {
         if (isMounted) setLoading(false);
       }

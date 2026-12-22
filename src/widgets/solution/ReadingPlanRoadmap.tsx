@@ -2,43 +2,17 @@ import { useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Activity, BookOpen, Calendar, CheckCircle2, ChevronDown, ChevronUp, Lightbulb, Sparkles, Target } from "lucide-react-native";
-import { Book, Child } from "@shared/types";
-import { supabase } from "@shared/lib/supabase";
+import type { Child } from "@shared/types";
+import { ApiError, apiErrorMessage } from "@shared/lib/api";
+import { createReadingPlan } from "@shared/api/librarian";
+import type { KidsReadingPlan } from "@shared/api/schema";
 import { CARD_SHADOW } from "./styles";
-
-interface WeeklyPlan {
-  week: number;
-  theme: string;
-  goals: string[];
-  recommendedBooks: {
-    genre: string;
-    suggestion: string;
-    reason: string;
-  }[];
-  activities: string[];
-}
-
-interface ReadingPlan {
-  summary: string;
-  monthlyGoal: number;
-  weeklyPlans: WeeklyPlan[];
-  tips: string[];
-  strengthAreas: string[];
-  improvementAreas: string[];
-}
-
-interface ExtendedBook extends Book {
-  rating?: number;
-  difficulty_rating?: string;
-  read_date?: string;
-}
 
 interface ReadingPlanRoadmapProps {
   child: Child | null;
-  readBooks: ExtendedBook[];
+  /** 분석 키워드(최대 10개). 서버가 최근 기록 30건으로 월간 권수·난이도·별점을 계산해 계획을 만든다 */
   keywords?: string[];
   missingGenres?: string[];
-  analysisResult?: string;
 }
 
 const WEEK_BADGE: Record<number, { box: string; text: string }> = {
@@ -48,8 +22,8 @@ const WEEK_BADGE: Record<number, { box: string; text: string }> = {
 };
 const WEEK_BADGE_DEFAULT = { box: "bg-purple-100", text: "text-purple-600" };
 
-export default function ReadingPlanRoadmap({ child, readBooks, keywords = [], missingGenres = [], analysisResult }: ReadingPlanRoadmapProps) {
-  const [plan, setPlan] = useState<ReadingPlan | null>(null);
+export default function ReadingPlanRoadmap({ child, keywords = [], missingGenres = [] }: ReadingPlanRoadmapProps) {
+  const [plan, setPlan] = useState<KidsReadingPlan | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [expandedWeek, setExpandedWeek] = useState<number | null>(1);
@@ -62,34 +36,12 @@ export default function ReadingPlanRoadmap({ child, readBooks, keywords = [], mi
     setError(null);
 
     try {
-      const { data, error } = await supabase.functions.invoke("reading-plan", {
-        body: {
-          childName: child.name,
-          childAge: child.birthdate ? Math.floor((Date.now() - new Date(child.birthdate).getTime()) / (365.25 * 24 * 60 * 60 * 1000)) : 7,
-          readBooks: readBooks.map((book) => ({
-            title: book.title,
-            category: book.category,
-            rating: book.rating,
-            difficulty: book.difficulty_rating,
-            readDate: book.read_date || new Date().toISOString(),
-          })),
-          analysisResult,
-          keywords,
-          missingGenres,
-        },
-      });
-
-      if (error) {
-        throw error;
-      }
-
-      if (data.success && data.plan) {
-        setPlan(data.plan);
-      } else {
-        setError(data.error || "계획 생성에 실패했습니다.");
-      }
+      const result = await createReadingPlan(child.id, { keywords, missingGenres });
+      // AI 응답 모양이 맞지 않으면 서버가 빈 계획을 준다
+      if (result.weeklyPlans.length === 0) setError("계획 생성에 실패했습니다. 잠시 후 다시 시도해 주세요.");
+      else setPlan(result);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "네트워크 오류가 발생했습니다.");
+      setError(err instanceof ApiError ? apiErrorMessage(err, "계획 생성에 실패했습니다.") : "네트워크 오류가 발생했습니다.");
     } finally {
       setLoading(false);
     }
