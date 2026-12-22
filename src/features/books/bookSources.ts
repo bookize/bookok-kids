@@ -2,9 +2,11 @@ import { ApiError } from "@shared/lib/api";
 import { bookFromApi, getKidsRankings, searchKidsBooks } from "@shared/api/books";
 import { getChildRecommendations } from "@shared/api/librarian";
 import type { RecommendationTab } from "@shared/lib/constants";
+import type { QueryOf } from "@shared/api/client";
 import type { Book } from "@shared/types";
 
-export type BookSort = "popular" | "latest";
+/** 정렬(계약의 자녀 맞춤 추천 sort 값과 같다) */
+export type BookSort = NonNullable<QueryOf<"/api/v1/kids/children/{child_id}/recommendations">["sort"]>;
 
 const byPubDateDesc = (a: Book, b: Book) => (b.pubDate || "").localeCompare(a.pubDate || "");
 

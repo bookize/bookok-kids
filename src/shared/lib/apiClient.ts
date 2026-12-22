@@ -47,6 +47,15 @@ export async function getAuthHeaders(): Promise<Record<string, string>> {
 
 export type QueryValue = string | number | boolean | null | undefined;
 
+/** 경로 템플릿의 {name} 을 값으로 채운다(값은 URL 인코딩) */
+export function fillPath(template: string, params: Record<string, string | number> | undefined): string {
+  return template.replace(/\{(\w+)\}/g, (_, name: string) => {
+    const value = params?.[name];
+    if (value === undefined || value === null || value === "") throw new Error(`경로 변수 ${name} 이(가) 없습니다: ${template}`);
+    return encodeURIComponent(String(value));
+  });
+}
+
 /** API 경로(/api/v1/...)를 전체 주소로 바꾼다. 끝 슬래시는 떼고, 값이 없는 쿼리는 뺀다. */
 export function apiUrl(path: string, query?: Record<string, QueryValue>): string {
   if (!path) return path;
