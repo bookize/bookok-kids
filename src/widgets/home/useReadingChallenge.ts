@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { User } from "@supabase/supabase-js";
+import type { AuthUser } from "@shared/lib/firebase";
 import type { Child } from "@shared/types";
 import { supabase } from "@shared/lib/supabase";
 import { trackEvent } from "@shared/lib/analytics";
@@ -17,7 +17,7 @@ const getLocalDateString = (d: Date) => {
 };
 
 /** 홈 독서 챌린지: 연속 독서일·뱃지 계산, 빠른 선택 도서, 오늘 기록 저장 (웹 HomeContent 로직 그대로) */
-export function useReadingChallenge(user: User | null, activeChild: Child | null) {
+export function useReadingChallenge(user: AuthUser | null, activeChild: Child | null) {
   const toast = useToast();
   const [isChallengeModalOpen, setIsChallengeModalOpen] = useState(false);
   const [consecutiveDays, setConsecutiveDays] = useState(0);

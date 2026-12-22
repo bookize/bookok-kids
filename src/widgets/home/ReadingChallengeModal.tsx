@@ -2,7 +2,7 @@ import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, Tex
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import { Award, Check, X } from "lucide-react-native";
-import type { User } from "@supabase/supabase-js";
+import type { AuthUser } from "@shared/lib/firebase";
 import type { Child, Profile } from "@shared/types";
 import { READING_KING_DAYS, type ReadingChallenge } from "./useReadingChallenge";
 
@@ -11,7 +11,7 @@ const PRESET_REVIEWS = ["재미있게 완독했어요 ⭐", "아이가 또 읽�
 interface Props {
   challenge: ReadingChallenge;
   activeChild: Child | null;
-  user: User | null;
+  user: AuthUser | null;
   userProfile: Profile | null;
 }
 

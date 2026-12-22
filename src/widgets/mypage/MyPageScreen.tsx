@@ -3,12 +3,15 @@ import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-nativ
 import { useFocusEffect, useRouter } from "expo-router";
 import { BarChart2, BookOpen, Bookmark, Check, ChevronRight, Edit2, User, X } from "lucide-react-native";
 import { supabase } from "@shared/lib/supabase";
+import { authFetch } from "@shared/lib/api";
+import { hasAppleProvider, isRecentFirebaseAuth } from "@shared/lib/firebase";
 import { haptic } from "@shared/lib/native";
 import type { BookScrap, Child, ReadBook } from "@shared/types";
 import Screen from "@shared/ui/Screen";
 import Skeleton from "@shared/ui/Skeleton";
 import { useToast } from "@shared/ui/Toast";
 import { useAuth } from "@features/auth/AuthContext";
+import { reauthenticateForWithdrawal } from "@features/auth/oauth";
 import { useLoginModal } from "@features/auth/LoginModalContext";
 import AppHeader from "@widgets/layout/AppHeader";
 import ChildProfilesSection from "./ChildProfilesSection";
@@ -202,14 +205,45 @@ export default function MyPageScreen() {
   const handleDeleteAccount = async () => {
     if (isDeletingAccount) return;
     setIsDeletingAccount(true);
-    toast.info("계정 삭제 중...");
+    toast.info("계정 삭제를 준비 중...");
     try {
-      const { error } = await supabase.functions.invoke("delete-account", { method: "DELETE" });
-      if (error) throw error;
+      let body: { app?: "kids"; appleAuthorizationCode?: string } | undefined;
+
+      if (hasAppleProvider()) {
+        const reauth = await reauthenticateForWithdrawal();
+        if (!reauth) {
+          setIsDeletingAccount(false);
+          return;
+        }
+        if (reauth.appleAuthorizationCode) {
+          body = { app: "kids", appleAuthorizationCode: reauth.appleAuthorizationCode };
+        }
+      } else {
+        const recent = await isRecentFirebaseAuth(300);
+        if (!recent) {
+          const reauth = await reauthenticateForWithdrawal();
+          if (!reauth) {
+            setIsDeletingAccount(false);
+            return;
+          }
+        }
+      }
+
+      const res = await authFetch("/api/v1/me", {
+        method: "DELETE",
+        requireAuth: true,
+        retryOn401: false,
+        body: body ? JSON.stringify(body) : undefined,
+      });
+
+      if (!res.ok) {
+        const errData = (await res.json().catch(() => ({}))) as { message?: string; detail?: string };
+        throw new Error(errData.message || errData.detail || `탈퇴 처리에 실패했어요. (${res.status})`);
+      }
+
       leavingRef.current = true;
-      toast.success("계정이 삭제되었습니다. 이용해 주셔서 감사합니다.");
+      toast.success("탈퇴가 접수되었습니다. 7일 이내 복구할 수 있습니다.");
       setTimeout(async () => {
-        // 웹은 새로고침으로 세션을 비웠다 → 앱은 로컬 세션 정리 후 홈으로
         await signOut().catch(() => undefined);
         setShowDeleteModal(false);
         setIsDeletingAccount(false);

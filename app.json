@@ -39,10 +39,24 @@
       ],
       "expo-sharing",
       "expo-secure-store",
+      "@react-native-firebase/app",
+      "@react-native-firebase/auth",
       [
         "@react-native-google-signin/google-signin",
         {
-          "iosUrlScheme": "com.googleusercontent.apps.54141143854-7mclde4lk4u46g1sbqlqnin8jt5ibjv1"
+          "iosUrlScheme": "com.googleusercontent.apps.899136641561-mk3tk7de8u5aop9l02u4cl2riehhqicq"
+        }
+      ],
+      [
+        "@react-native-kakao/core",
+        {
+          "nativeAppKey": "1495f88302a5fbf70f36c44ecf7519ed",
+          "android": {
+            "authCodeHandlerActivity": true
+          },
+          "ios": {
+            "handleKakaoOpenUrl": true
+          }
         }
       ],
       "expo-apple-authentication",

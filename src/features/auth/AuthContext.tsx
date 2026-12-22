@@ -1,20 +1,29 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { AppState, Linking } from "react-native";
-import type { Session, User } from "@supabase/supabase-js";
+import { AppState } from "react-native";
+import { onAuthStateChanged, signOut as fbSignOut } from "@react-native-firebase/auth";
+import {
+  firebaseAuth,
+  getFirebaseIdToken,
+  toAuthUser,
+  type AuthUser,
+  type FirebaseUser,
+} from "@shared/lib/firebase";
 import { supabase } from "@shared/lib/supabase";
 import { storage } from "@shared/lib/storage";
 import type { Child, Profile } from "@shared/types";
 import { calculateExactAge } from "@shared/lib/age-utils";
-import { completeOAuthFromUrl } from "./oauth";
+import { signOutNativeProviders } from "./oauth";
 
 /**
- * 로그인·회원·자녀 상태(기존 웹 AuthContext 이식). 공개 API(useAuth 반환값)는 웹과 같다.
- * 바뀐 점: localStorage → storage(AsyncStorage), Capacitor 딥링크 → RN Linking,
- * 2시간 미사용 자동 로그아웃 → 앱이 2시간 넘게 백그라운드에 있다 돌아오면 로그아웃.
+ * 로그인·회원·자녀 상태 (Firebase Auth 기반).
+ * - 인증·토큰·로그아웃은 Firebase Auth로 동작한다.
+ * - `getIdToken()`을 통해 서버 API 호출용 `Authorization: Bearer <Firebase ID 토큰>`을 제공한다.
+ * - 전환기(#50 완료 전) 동안 `profiles`·`children` 조회는 기존 Supabase를 폴백으로 유지하되,
+ *   Firebase 계정에 대응하는 행이 없어도 앱이 멈추지 않도록 메타데이터 기본값으로 처리한다.
  */
 interface AuthContextType {
-  user: User | null;
-  session: Session | null;
+  user: AuthUser | null;
+  firebaseUser: FirebaseUser | null;
   userProfile: Profile | null;
   children: Child[];
   activeChild: Child | null;
@@ -25,10 +34,11 @@ interface AuthContextType {
   isOnboardingModalOpen: boolean;
   openOnboardingModal: () => void;
   closeOnboardingModal: () => void;
+  getIdToken: (forceRefresh?: boolean) => Promise<string | null>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   refreshChildren: () => Promise<void>;
-  syncUser: (session: Session | null) => Promise<void>;
+  syncUser: (fbUser: FirebaseUser | null) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -36,10 +46,17 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 const ACTIVE_CHILD_KEY = "active_child_id";
 const INACTIVITY_TIMEOUT = 2 * 60 * 60 * 1000;
 
-function getProfileFromMetadata(user: User): Profile {
-  const metadata = user.user_metadata || {};
-  const nickname = metadata.name || metadata.nickname || metadata.full_name || user.email?.split("@")[0] || "User";
-  return { id: user.id, nickname, role: "user", is_admin: false, phone: metadata.phone || "", created_at: user.created_at || new Date().toISOString() };
+function getProfileFromUser(u: AuthUser): Profile {
+  const m = u.user_metadata || {};
+  const nickname = m.name || m.nickname || m.full_name || u.email?.split("@")[0] || "User";
+  return {
+    id: u.id,
+    nickname,
+    role: "user",
+    is_admin: false,
+    phone: m.phone || "",
+    created_at: u.created_at || new Date().toISOString(),
+  };
 }
 
 function withTimeout<T>(promise: Promise<T>, timeoutMs: number, fallbackValue: T): Promise<T> {
@@ -47,8 +64,8 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number, fallbackValue: T
 }
 
 export function AuthProvider({ children: providerChildren }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [session, setSession] = useState<Session | null>(null);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const [userProfile, setUserProfile] = useState<Profile | null>(null);
   const [children, setChildren] = useState<Child[]>([]);
   const [activeChild, setActiveChild] = useState<Child | null>(null);
@@ -88,35 +105,21 @@ export function AuthProvider({ children: providerChildren }: { children: ReactNo
     if (current) storage.setItem(ACTIVE_CHILD_KEY, String(current.id));
   }, [children]);
 
-  const fetchUserProfile = useCallback(async (userId: string, currentUser?: User) => {
+  const fetchUserProfile = useCallback(async (userId: string, currentUser?: AuthUser) => {
     try {
       const fetchTask = async (): Promise<Profile | null> => {
-        let data: Profile | null = null;
-        for (let retries = 0; retries < 2; retries++) {
-          const { data: profile } = await supabase.from("profiles").select("*").eq("id", userId).maybeSingle();
-          if (profile) {
-            data = profile as Profile;
-            break;
-          }
-          if (retries < 1) await new Promise((r) => setTimeout(r, 800));
+        const { data: profile } = await supabase.from("profiles").select("*").eq("id", userId).maybeSingle();
+        if (profile) {
+          setUserProfile(profile as Profile);
+          return profile as Profile;
         }
-        if (data) {
-          setUserProfile(data);
-          return data;
-        }
-        if (currentUser) {
-          const fallback = getProfileFromMetadata(currentUser);
-          setUserProfile((p) => p || fallback);
-          const { data: upserted } = await supabase.from("profiles").upsert([fallback], { onConflict: "id" }).select().maybeSingle();
-          return (upserted as Profile) || fallback;
-        }
-        return null;
+        return currentUser ? getProfileFromUser(currentUser) : null;
       };
-      const profile = await withTimeout(fetchTask(), 4000, currentUser ? getProfileFromMetadata(currentUser) : null);
+      const profile = await withTimeout(fetchTask(), 4000, currentUser ? getProfileFromUser(currentUser) : null);
       if (profile) setUserProfile(profile);
       return profile;
     } catch {
-      const fallback = currentUser ? getProfileFromMetadata(currentUser) : null;
+      const fallback = currentUser ? getProfileFromUser(currentUser) : null;
       if (fallback) setUserProfile(fallback);
       return fallback;
     }
@@ -151,26 +154,27 @@ export function AuthProvider({ children: providerChildren }: { children: ReactNo
   }, []);
 
   const syncUserData = useCallback(
-    async (currentSession: Session | null, force = false) => {
-      const userId = currentSession?.user?.id;
+    async (fbUser: FirebaseUser | null, force = false) => {
+      const userId = fbUser?.uid;
       if (!force && userId && fetchInProgress.current === userId) return;
       fetchInProgress.current = userId || null;
       try {
-        setSession(currentSession);
-        const currentUser = currentSession?.user ?? null;
-        setUser(currentUser);
-        if (userId && currentUser) {
-          const [profile] = await Promise.all([fetchUserProfile(userId, currentUser), fetchChildrenData(userId)]);
-          setUserProfile(profile || getProfileFromMetadata(currentUser));
+        setFirebaseUser(fbUser);
+        const mapped = fbUser ? toAuthUser(fbUser) : null;
+        setUser(mapped);
+        if (userId && mapped) {
+          const [profile] = await Promise.all([fetchUserProfile(userId, mapped), fetchChildrenData(userId)]);
+          setUserProfile(profile || getProfileFromUser(mapped));
         } else {
           setUserProfile(null);
           setChildren([]);
           setActiveChild(null);
         }
       } catch {
-        if (currentSession?.user) {
-          setUser(currentSession.user);
-          setUserProfile(getProfileFromMetadata(currentSession.user));
+        if (fbUser) {
+          const mapped = toAuthUser(fbUser);
+          setUser(mapped);
+          setUserProfile(getProfileFromUser(mapped));
         }
       } finally {
         setLoading(false);
@@ -184,7 +188,7 @@ export function AuthProvider({ children: providerChildren }: { children: ReactNo
 
   const signOut = useCallback(async () => {
     setUser(null);
-    setSession(null);
+    setFirebaseUser(null);
     setUserProfile(null);
     setChildren([]);
     setActiveChild(null);
@@ -192,9 +196,12 @@ export function AuthProvider({ children: providerChildren }: { children: ReactNo
     setIsInitialized(true);
     storage.removeItem(ACTIVE_CHILD_KEY);
     try {
-      await Promise.race([supabase.auth.signOut(), new Promise((_, reject) => setTimeout(() => reject(new Error("SignOut timeout")), 3000))]);
+      await Promise.race([
+        Promise.allSettled([fbSignOut(firebaseAuth()), signOutNativeProviders()]),
+        new Promise((_, reject) => setTimeout(() => reject(new Error("SignOut timeout")), 3000)),
+      ]);
     } catch {
-      // 서버 로그아웃 실패는 무시(로컬 세션은 이미 지웠다)
+      // 서버/네이티브 로그아웃 실패는 무시(로컬 상태는 이미 비웠다)
     }
   }, []);
 
@@ -208,36 +215,10 @@ export function AuthProvider({ children: providerChildren }: { children: ReactNo
       }
     }, 4500);
 
-    (async () => {
-      try {
-        const { data } = await supabase.auth.getSession();
-        if (isMounted) await syncUserData(data.session);
-      } catch {
-        if (isMounted) {
-          setLoading(false);
-          setIsInitialized(true);
-          isInitRef.current = true;
-        }
-      }
-    })();
-
-    // Supabase Auth 락과 충돌하지 않도록 콜백 밖(setTimeout)에서 DB 를 조회한다(기존 규칙 유지)
-    const { data: authListener } = supabase.auth.onAuthStateChange((event, currentSession) => {
-      if (event === "INITIAL_SESSION") return;
-      setTimeout(() => {
-        if (!isMounted) return;
-        if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED" || event === "USER_UPDATED") void syncUserData(currentSession, true);
-        else if (event === "SIGNED_OUT") void syncUserData(null, true);
-      }, 0);
+    const unsubscribe = onAuthStateChanged(firebaseAuth(), (fbUser) => {
+      if (!isMounted) return;
+      void syncUserData(fbUser, true);
     });
-
-    // 카카오 OAuth 등 딥링크(com.bookok.kr://auth-callback)로 돌아온 경우
-    const handleUrl = (url: string | null | undefined) => {
-      if (!url || !(url.includes("auth-callback") || url.includes("code="))) return;
-      void completeOAuthFromUrl(url).catch(() => undefined);
-    };
-    Linking.getInitialURL().then(handleUrl).catch(() => undefined);
-    const linkSub = Linking.addEventListener("url", ({ url }) => handleUrl(url));
 
     const appSub = AppState.addEventListener("change", (state) => {
       if (state !== "active") {
@@ -246,27 +227,24 @@ export function AuthProvider({ children: providerChildren }: { children: ReactNo
       }
       const away = backgroundedAt.current ? Date.now() - backgroundedAt.current : 0;
       backgroundedAt.current = null;
-      setTimeout(async () => {
-        if (!isMounted) return;
-        const {
-          data: { session: s },
-        } = await supabase.auth.getSession();
-        if (s && away > INACTIVITY_TIMEOUT) await signOut();
-        else if (s) await syncUserData(s, false);
-      }, 150);
+      const current = firebaseAuth().currentUser;
+      if (current && away > INACTIVITY_TIMEOUT) {
+        void signOut();
+      } else if (current) {
+        void syncUserData(current, false);
+      }
     });
 
     return () => {
       isMounted = false;
       clearTimeout(failsafe);
-      authListener.subscription.unsubscribe();
-      linkSub.remove();
+      unsubscribe();
       appSub.remove();
     };
   }, [syncUserData, signOut]);
 
   const refreshProfile = useCallback(async () => {
-    if (user) await fetchUserProfile(user.id);
+    if (user) await fetchUserProfile(user.id, user);
   }, [user, fetchUserProfile]);
 
   const refreshChildren = useCallback(async () => {
@@ -274,9 +252,9 @@ export function AuthProvider({ children: providerChildren }: { children: ReactNo
   }, [user, fetchChildrenData]);
 
   const syncUser = useCallback(
-    async (s: Session | null) => {
+    async (fbUser: FirebaseUser | null) => {
       setLoading(true);
-      await syncUserData(s, true);
+      await syncUserData(fbUser, true);
     },
     [syncUserData],
   );
@@ -285,7 +263,7 @@ export function AuthProvider({ children: providerChildren }: { children: ReactNo
     <AuthContext.Provider
       value={{
         user,
-        session,
+        firebaseUser,
         userProfile,
         children,
         activeChild,
@@ -296,6 +274,7 @@ export function AuthProvider({ children: providerChildren }: { children: ReactNo
         isOnboardingModalOpen,
         openOnboardingModal,
         closeOnboardingModal,
+        getIdToken: getFirebaseIdToken,
         signOut,
         refreshProfile,
         refreshChildren,

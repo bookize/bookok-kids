@@ -1,79 +1,121 @@
 /**
- * 로그인 수단별 처리(기존 웹 LoginModal 로직 이식). 모두 Supabase 세션을 만든다.
- * - 구글·애플: 네이티브 ID 토큰 → supabase.auth.signInWithIdToken (개발 빌드 필요, Expo Go 에서는 안내만)
- * - 카카오: Supabase OAuth → 앱 안 인증 세션 → com.bookok.kr://auth-callback 으로 돌아와 코드 교환
- * - 이메일: 아이디만 입력하면 `<아이디>@bookok.app` 으로 바꾼다(기존 규칙)
- * 사용자가 취소하면 null 을 돌려주고, 실패하면 Error 를 던진다(메시지는 화면에 그대로 보여도 되는 한국어).
+ * 로그인 수단별 처리 (Firebase Auth 기반).
+ * - 구글: @react-native-google-signin/google-signin → GoogleAuthProvider.credential(idToken)
+ * - 애플: expo-apple-authentication (nonce SHA-256) → OAuthProvider("apple.com").credential
+ * - 카카오: @react-native-kakao/user (idToken) → OAuthProvider("oidc.kakao").credential
+ * - 이메일: signInWithEmailAndPassword (아이디만 입력하면 `<아이디>@bookok.app`)
+ * - 탈퇴용 재인증: 최근 5분 내 auth_time 갱신 + Apple 회원은 1회용 authorizationCode 반환
+ *
+ * 네이티브 Firebase·Google·Apple·Kakao 모듈은 Expo Go에서 동작하지 않으므로 개발 빌드(EAS)가 필요하다.
  */
 import { Platform } from "react-native";
 import Constants from "expo-constants";
-import * as WebBrowser from "expo-web-browser";
 import * as Crypto from "expo-crypto";
-import type { Session } from "@supabase/supabase-js";
-import { supabase } from "@shared/lib/supabase";
+import {
+  EmailAuthProvider,
+  GoogleAuthProvider,
+  OAuthProvider,
+  reauthenticateWithCredential,
+  signInWithCredential,
+  signInWithEmailAndPassword,
+} from "@react-native-firebase/auth";
+import { firebaseAuth, getFirebaseProviderIds, type FirebaseUser } from "@shared/lib/firebase";
 
-export const OAUTH_REDIRECT = "com.bookok.kr://auth-callback";
-const GOOGLE_WEB_CLIENT_ID = "54141143854-1nahh5nueb5njrlvd748dkbm0a34sks9.apps.googleusercontent.com";
-const GOOGLE_IOS_CLIENT_ID = "54141143854-7mclde4lk4u46g1sbqlqnin8jt5ibjv1.apps.googleusercontent.com";
+/** bookok-491905 (899136641561) Google OAuth 클라이언트 ID */
+const GOOGLE_WEB_CLIENT_ID = "899136641561-711bpi1n7fa5db8gjml1k80eb2lcb1h3.apps.googleusercontent.com";
+const GOOGLE_IOS_CLIENT_ID = "899136641561-mk3tk7de8u5aop9l02u4cl2riehhqicq.apps.googleusercontent.com";
 
-/** Expo Go 에는 구글·애플 네이티브 로그인 모듈이 없다 */
+/** 카카오 네이티브 앱 키 (기존 키즈 앱) */
+const KAKAO_NATIVE_APP_KEY =
+  process.env.EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY ||
+  (Constants.expoConfig?.extra?.kakaoNativeAppKey as string | undefined) ||
+  "1495f88302a5fbf70f36c44ecf7519ed";
+
+/** Expo Go 에는 네이티브 로그인 모듈이 없다 */
 export const isExpoGo = Constants.executionEnvironment === "storeClient";
 
-/** OAuth 복귀 URL(?code= PKCE 또는 #access_token=)로 세션을 만든다 */
-export async function completeOAuthFromUrl(url: string): Promise<Session | null> {
-  const query = url.includes("?") ? url.split("?")[1].split("#")[0] : "";
-  const code = new URLSearchParams(query).get("code");
-  if (code) {
-    const { data, error } = await supabase.auth.exchangeCodeForSession(code);
-    if (error) throw new Error("로그인을 마치지 못했어요. 다시 시도해 주세요.");
-    return data.session;
-  }
-  const hash = url.split("#")[1];
-  if (hash) {
-    const params = new URLSearchParams(hash);
-    const access_token = params.get("access_token");
-    const refresh_token = params.get("refresh_token");
-    if (access_token && refresh_token) {
-      const { data, error } = await supabase.auth.setSession({ access_token, refresh_token });
-      if (error) throw new Error("로그인을 마치지 못했어요. 다시 시도해 주세요.");
-      return data.session;
-    }
-  }
-  return null;
+let kakaoInitialized = false;
+async function ensureKakaoInitialized() {
+  if (kakaoInitialized) return;
+  const { initializeKakaoSDK } = await import("@react-native-kakao/core");
+  await initializeKakaoSDK(KAKAO_NATIVE_APP_KEY);
+  kakaoInitialized = true;
 }
 
-/** Supabase 웹 OAuth 를 앱 안 인증 세션으로 진행(카카오, 안드로이드의 Apple) */
-async function signInWithWebOAuth(provider: "kakao" | "apple", queryParams: Record<string, string>, label: string): Promise<Session | null> {
-  const { data, error } = await supabase.auth.signInWithOAuth({
-    provider,
-    options: { redirectTo: OAUTH_REDIRECT, skipBrowserRedirect: true, queryParams },
+function mapFirebaseAuthError(err: unknown, fallback: string): Error {
+  const code = (err as { code?: string })?.code ?? "";
+  if (
+    code === "auth/invalid-credential" ||
+    code === "auth/wrong-password" ||
+    code === "auth/user-not-found" ||
+    code === "auth/invalid-email"
+  ) {
+    return new Error("아이디 또는 비밀번호가 올바르지 않습니다.");
+  }
+  if (code === "auth/too-many-requests") {
+    return new Error("시도 횟수가 너무 많습니다. 잠시 후 다시 시도해 주세요.");
+  }
+  if (code === "auth/network-request-failed") {
+    return new Error("네트워크 연결을 확인해 주세요.");
+  }
+  if (code === "auth/user-disabled") {
+    return new Error("사용이 정지된 계정입니다. 고객센터로 문의해 주세요.");
+  }
+  if (code === "auth/account-exists-with-different-credential") {
+    return new Error("같은 이메일로 가입된 다른 로그인 수단이 있습니다. 기존 수단으로 로그인해 주세요.");
+  }
+  return err instanceof Error ? err : new Error(fallback);
+}
+
+async function getGoogleIdToken(): Promise<string | null> {
+  if (isExpoGo) throw new Error("구글 로그인은 개발 빌드에서만 테스트할 수 있어요.");
+  const { GoogleSignin, statusCodes, isErrorWithCode } = await import("@react-native-google-signin/google-signin");
+  GoogleSignin.configure({
+    webClientId: GOOGLE_WEB_CLIENT_ID,
+    iosClientId: GOOGLE_IOS_CLIENT_ID,
+    scopes: ["email", "profile"],
   });
-  if (error || !data?.url) throw new Error(`${label} 로그인을 시작하지 못했어요.`);
-  const result = await WebBrowser.openAuthSessionAsync(data.url, OAUTH_REDIRECT);
-  if (result.type !== "success") return null;
-  return completeOAuthFromUrl(result.url);
+  try {
+    await GoogleSignin.hasPlayServices();
+    const res = await GoogleSignin.signIn();
+    if (res.type !== "success") return null;
+    const idToken = res.data.idToken;
+    if (!idToken) throw new Error("Google 로그인 응답에 토큰이 없어요.");
+    return idToken;
+  } catch (e) {
+    if (isErrorWithCode(e) && (e.code === statusCodes.SIGN_IN_CANCELLED || e.code === statusCodes.IN_PROGRESS)) {
+      return null;
+    }
+    throw e instanceof Error ? e : new Error("Google 로그인에 실패했어요.");
+  }
 }
 
-export function signInWithKakao(): Promise<Session | null> {
-  return signInWithWebOAuth("kakao", { prompt: "login" }, "카카오");
-}
-
-export async function signInWithApple(): Promise<Session | null> {
-  // 안드로이드는 기존 앱처럼 웹 OAuth 로 진행한다
-  if (Platform.OS !== "ios") return signInWithWebOAuth("apple", { prompt: "select_account" }, "Apple");
+async function getAppleCredential(): Promise<{
+  idToken: string;
+  rawNonce: string;
+  authorizationCode?: string;
+} | null> {
+  if (Platform.OS !== "ios") {
+    throw new Error("Android의 Apple 로그인은 Firebase 웹 인증 연동 준비 중이에요.");
+  }
   if (isExpoGo) throw new Error("Apple 로그인은 개발 빌드에서만 테스트할 수 있어요.");
   const AppleAuthentication = await import("expo-apple-authentication");
   const rawNonce = Crypto.randomUUID().replace(/-/g, "") + Crypto.randomUUID().replace(/-/g, "");
   const hashedNonce = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, rawNonce);
   try {
     const credential = await AppleAuthentication.signInAsync({
-      requestedScopes: [AppleAuthentication.AppleAuthenticationScope.FULL_NAME, AppleAuthentication.AppleAuthenticationScope.EMAIL],
+      requestedScopes: [
+        AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
+        AppleAuthentication.AppleAuthenticationScope.EMAIL,
+      ],
       nonce: hashedNonce,
     });
     if (!credential.identityToken) throw new Error("Apple 로그인 응답에 토큰이 없어요.");
-    const { data, error } = await supabase.auth.signInWithIdToken({ provider: "apple", token: credential.identityToken, nonce: rawNonce });
-    if (error) throw new Error(`Apple 로그인에 실패했어요: ${error.message}`);
-    return data.session;
+    return {
+      idToken: credential.identityToken,
+      rawNonce,
+      authorizationCode: credential.authorizationCode ?? undefined,
+    };
   } catch (e) {
     const code = (e as { code?: string })?.code;
     if (code === "ERR_REQUEST_CANCELED" || code === "ERR_CANCELED") return null;
@@ -81,30 +123,130 @@ export async function signInWithApple(): Promise<Session | null> {
   }
 }
 
-export async function signInWithGoogle(): Promise<Session | null> {
-  if (isExpoGo) throw new Error("구글 로그인은 개발 빌드에서만 테스트할 수 있어요.");
-  const { GoogleSignin, statusCodes, isErrorWithCode } = await import("@react-native-google-signin/google-signin");
-  GoogleSignin.configure({ webClientId: GOOGLE_WEB_CLIENT_ID, iosClientId: GOOGLE_IOS_CLIENT_ID, scopes: ["email", "profile"] });
+async function getKakaoIdToken(): Promise<string | null> {
+  if (isExpoGo) throw new Error("카카오 로그인은 개발 빌드에서만 테스트할 수 있어요.");
+  await ensureKakaoInitialized();
+  const { login } = await import("@react-native-kakao/user");
   try {
-    await GoogleSignin.hasPlayServices();
-    const res = await GoogleSignin.signIn();
-    if (res.type !== "success") return null;
-    const idToken = res.data.idToken;
-    if (!idToken) throw new Error("Google 로그인 응답에 토큰이 없어요.");
-    const { data, error } = await supabase.auth.signInWithIdToken({ provider: "google", token: idToken });
-    if (error) throw new Error(`Google 로그인에 실패했어요: ${error.message}`);
-    return data.session;
+    const token = await login();
+    if (!token.idToken) {
+      throw new Error("카카오 로그인 응답에 OpenID Connect 토큰(idToken)이 없어요. 콘솔 OIDC 설정을 확인해 주세요.");
+    }
+    return token.idToken;
   } catch (e) {
-    if (isErrorWithCode(e) && (e.code === statusCodes.SIGN_IN_CANCELLED || e.code === statusCodes.IN_PROGRESS)) return null;
-    throw e instanceof Error ? e : new Error("Google 로그인에 실패했어요.");
+    const msg = e instanceof Error ? e.message : String(e);
+    if (/cancel/i.test(msg)) return null;
+    throw e instanceof Error ? e : new Error("카카오 로그인에 실패했어요.");
+  }
+}
+
+export async function signInWithGoogle(): Promise<FirebaseUser | null> {
+  const idToken = await getGoogleIdToken();
+  if (!idToken) return null;
+  try {
+    const cred = GoogleAuthProvider.credential(idToken);
+    const res = await signInWithCredential(firebaseAuth(), cred);
+    return res.user;
+  } catch (e) {
+    throw mapFirebaseAuthError(e, "Google 로그인에 실패했어요.");
+  }
+}
+
+export async function signInWithApple(): Promise<FirebaseUser | null> {
+  const apple = await getAppleCredential();
+  if (!apple) return null;
+  try {
+    const provider = new OAuthProvider("apple.com");
+    const cred = provider.credential({ idToken: apple.idToken, rawNonce: apple.rawNonce });
+    const res = await signInWithCredential(firebaseAuth(), cred);
+    return res.user;
+  } catch (e) {
+    throw mapFirebaseAuthError(e, "Apple 로그인에 실패했어요.");
+  }
+}
+
+export async function signInWithKakao(): Promise<FirebaseUser | null> {
+  const idToken = await getKakaoIdToken();
+  if (!idToken) return null;
+  try {
+    const provider = new OAuthProvider("oidc.kakao");
+    const cred = provider.credential({ idToken });
+    const res = await signInWithCredential(firebaseAuth(), cred);
+    return res.user;
+  } catch (e) {
+    throw mapFirebaseAuthError(e, "카카오 로그인에 실패했어요.");
   }
 }
 
 /** 아이디(또는 이메일)·비밀번호 로그인 */
-export async function signInWithEmail(idOrEmail: string, password: string): Promise<Session | null> {
+export async function signInWithEmail(idOrEmail: string, password: string): Promise<FirebaseUser | null> {
   const id = idOrEmail.trim();
   const email = id.includes("@") ? id : `${id.toLowerCase()}@bookok.app`;
-  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) throw new Error(error.message.includes("Invalid login credentials") ? "아이디 또는 비밀번호가 올바르지 않습니다." : error.message);
-  return data.session;
+  try {
+    const res = await signInWithEmailAndPassword(firebaseAuth(), email, password);
+    return res.user;
+  } catch (e) {
+    throw mapFirebaseAuthError(e, "이메일 로그인에 실패했어요.");
+  }
+}
+
+/**
+ * 탈퇴(DELETE /api/v1/me) 직전 재인증.
+ * - 서버는 최근 5분 내 auth_time을 요구한다.
+ * - Apple 회원은 5분 내 1회용 `appleAuthorizationCode`를 받아 함께 보내야 한다.
+ * 사용자가 취소하면 null을 돌려준다.
+ */
+export async function reauthenticateForWithdrawal(emailPassword?: string): Promise<{ appleAuthorizationCode?: string } | null> {
+  const user = firebaseAuth().currentUser;
+  if (!user) throw new Error("로그인이 필요합니다.");
+  const providers = getFirebaseProviderIds(user);
+
+  if (providers.includes("apple.com")) {
+    const apple = await getAppleCredential();
+    if (!apple) return null;
+    const cred = new OAuthProvider("apple.com").credential({ idToken: apple.idToken, rawNonce: apple.rawNonce });
+    await reauthenticateWithCredential(user, cred);
+    return { appleAuthorizationCode: apple.authorizationCode };
+  }
+
+  if (providers.includes("google.com")) {
+    const idToken = await getGoogleIdToken();
+    if (!idToken) return null;
+    await reauthenticateWithCredential(user, GoogleAuthProvider.credential(idToken));
+    return {};
+  }
+
+  if (providers.includes("oidc.kakao")) {
+    const idToken = await getKakaoIdToken();
+    if (!idToken) return null;
+    await reauthenticateWithCredential(user, new OAuthProvider("oidc.kakao").credential({ idToken }));
+    return {};
+  }
+
+  if (providers.includes("password") && user.email) {
+    if (!emailPassword) throw new Error("보안을 위해 다시 로그인한 뒤 탈퇴를 진행해 주세요.");
+    await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, emailPassword));
+    return {};
+  }
+
+  throw new Error("보안을 위해 로그아웃 후 다시 로그인한 뒤 탈퇴를 진행해 주세요.");
+}
+
+/** 네이티브 SDK 로그아웃 정리 (실패해도 무시) */
+export async function signOutNativeProviders(): Promise<void> {
+  if (isExpoGo) return;
+  try {
+    const { GoogleSignin } = await import("@react-native-google-signin/google-signin");
+    await GoogleSignin.signOut().catch(() => undefined);
+  } catch {
+    // ignore
+  }
+  try {
+    if (kakaoInitialized) {
+      const { logout } = await import("@react-native-kakao/user");
+      await logout().catch(() => undefined);
+    }
+  } catch {
+    // ignore
+  }
 }

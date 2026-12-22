@@ -3,7 +3,7 @@ import { ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, Pressa
 import { useRouter } from "expo-router";
 import Svg, { Path } from "react-native-svg";
 import { ArrowLeft, Check, Eye, EyeOff, Lock, Mail, X } from "lucide-react-native";
-import type { Session } from "@supabase/supabase-js";
+import type { FirebaseUser } from "@shared/lib/firebase";
 import { useToast } from "@shared/ui/Toast";
 import { haptic } from "@shared/lib/native";
 import { storage } from "@shared/lib/storage";
@@ -68,15 +68,15 @@ export default function LoginModal({ isOpen, onClose }: Props) {
     onClose();
   };
 
-  const finish = async (method: LoginMethod, session: Session | null) => {
-    if (!session) return; // 사용자가 취소
-    await syncUser(session);
+  const finish = async (method: LoginMethod, fbUser: FirebaseUser | null) => {
+    if (!fbUser) return; // 사용자가 취소
+    await syncUser(fbUser);
     trackEvent("login", { method });
     toast.show("로그인되었습니다.", "success");
     close();
   };
 
-  const run = async (method: LoginMethod, fn: () => Promise<Session | null>) => {
+  const run = async (method: LoginMethod, fn: () => Promise<FirebaseUser | null>) => {
     if (busy) return;
     haptic("light");
     trackEvent("login_attempt", { method });
