@@ -3,30 +3,29 @@ import { Pressable, Text, View } from "react-native";
 import { usePathname, useRouter } from "expo-router";
 import { BookX } from "lucide-react-native";
 import type { Book } from "@shared/types";
-import { toBook, type BookApiItem } from "@shared/lib/book-mapper";
-import { RECOMMENDATION_TABS } from "@shared/lib/constants";
-import { safeFetch } from "@shared/lib/api";
-import { supabaseUrl, supabaseAnonKey } from "@shared/lib/supabase";
+import { RECOMMENDATION_TABS, type RecommendationTab } from "@shared/lib/constants";
 import EmptyState from "@shared/ui/EmptyState";
 import SkeletonLoader from "@shared/ui/SkeletonLoader";
 import BookGrid from "./BookGrid";
+import { fetchTabBooks, isLoginRequired } from "./bookSources";
 import Yes24Attribution from "./Yes24Attribution";
 
 interface RecommendationSectionProps {
   title: string;
   subtitle?: string;
-  query: string;
-  categoryId?: string;
+  /** '전체' 탭(또는 탭이 없을 때)의 키즈 도서 검색어 */
+  query?: string;
+  /** '전체' 탭 대신 쓸 연령별 베스트셀러·신간 */
+  rankingAge?: RecommendationTab["rankingAge"];
   backgroundColor?: string;
   limit?: number;
-  apiType?: string;
-  queryType?: string;
 }
 
 /** 추천 도서 전체 목록(홈 '더보기' 화면): 하위 탭, 최신/인기 정렬, 12권씩 더보기 */
-export default function RecommendationSection({ title, subtitle, query, categoryId = "1108", backgroundColor = "bg-white", limit, apiType, queryType }: RecommendationSectionProps) {
+export default function RecommendationSection({ title, subtitle, query, rankingAge, backgroundColor = "bg-white", limit }: RecommendationSectionProps) {
   const [books, setBooks] = useState<Book[]>([]);
   const [loading, setLoading] = useState(true);
+  const [needsLogin, setNeedsLogin] = useState(false);
   const router = useRouter();
   const pathname = usePathname();
 
@@ -35,61 +34,44 @@ export default function RecommendationSection({ title, subtitle, query, category
   const [activeTab, setActiveTab] = useState(tabs.length > 0 ? tabs[0].label : "전체");
   const [sortBy, setSortBy] = useState("SalesPoint"); // 결과가 잘 나오도록 기본은 판매량순
 
-  // 실제 요청에 쓸 검색 조건
+  // 실제 요청에 쓸 조건: '전체' 탭은 화면이 준 검색어·연령을 우선한다
   const activeTabConfig = tabs.find((t) => t.label === activeTab);
   const isDefaultAllTab = activeTab === "전체" || activeTab === "전체 (맞춤)";
-  const currentQuery = isDefaultAllTab && query ? query : activeTabConfig?.query || query;
-  const currentCategoryId = isDefaultAllTab && categoryId ? categoryId : activeTabConfig?.categoryId || categoryId;
-  const currentApiType = isDefaultAllTab && apiType ? apiType : activeTabConfig?.apiType || "ItemSearch";
-  const currentQueryType = currentApiType === "ItemList" ? (sortBy === "PublishTime" ? "ItemNewAll" : "Bestseller") : activeTabConfig?.queryType || queryType || "Bestseller";
+  const currentSource: RecommendationTab =
+    isDefaultAllTab && (query || rankingAge) ? { label: activeTab, query, rankingAge } : activeTabConfig || { label: activeTab, query, rankingAge };
+  const currentKey = `${currentSource.query ?? ""}|${currentSource.rankingAge ?? ""}`;
 
   const [displayCount, setDisplayCount] = useState(12);
 
   // 탭·정렬이 바뀌면 표시 개수 초기화
   useEffect(() => {
     setDisplayCount(12);
-  }, [currentQuery, sortBy, currentCategoryId]);
+  }, [currentKey, sortBy]);
 
   const handleShowMore = () => setDisplayCount((prev) => prev + 12);
 
   useEffect(() => {
+    let cancelled = false;
     const fetchBooks = async () => {
       setLoading(true);
+      setNeedsLogin(false);
       try {
-        const response = await safeFetch(`${supabaseUrl}/functions/v1/recommendations`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            apikey: supabaseAnonKey,
-          },
-          body: JSON.stringify({
-            query: currentQuery,
-            categoryId: currentCategoryId,
-            sort: sortBy,
-            apiType: currentApiType,
-            queryType: currentQueryType,
-          }),
-        });
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-        const data = await response.json();
-        if (data.item) {
-          const items: BookApiItem[] = limit ? data.item.slice(0, limit) : data.item;
-          setBooks(items.map(toBook));
-        } else {
-          setBooks([]);
-        }
+        const list = await fetchTabBooks(currentSource, sortBy === "PublishTime" ? "latest" : "popular");
+        if (!cancelled) setBooks(limit ? list.slice(0, limit) : list);
       } catch (err) {
-        console.error(err);
+        if (cancelled) return;
+        setNeedsLogin(isLoginRequired(err));
         setBooks([]);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
     fetchBooks();
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentQuery, currentCategoryId, sortBy, limit, title, activeTab]);
+  }, [currentKey, sortBy, limit, title, activeTab]);
 
   const goHome = () => {
     // 홈의 ?section= 상세 화면이면 파라미터만 지워 홈 목록으로
@@ -100,7 +82,7 @@ export default function RecommendationSection({ title, subtitle, query, category
   if (!loading && books.length === 0) {
     return (
       <View className={`py-16 px-6 ${backgroundColor}`}>
-        <EmptyState icon={BookX} title={title} description="추천 도서를 불러올 수 없거나, 조건에 맞는 책이 없습니다." actionLabel="홈으로 돌아가기" onAction={goHome} />
+        <EmptyState icon={BookX} title={title} description={needsLogin ? "로그인하면 아이에게 맞는 추천 도서를 볼 수 있어요." : "추천 도서를 불러올 수 없거나, 조건에 맞는 책이 없습니다."} actionLabel="홈으로 돌아가기" onAction={goHome} />
       </View>
     );
   }
