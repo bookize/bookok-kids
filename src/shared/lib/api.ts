@@ -1,18 +1,16 @@
 import { getFirebaseIdToken } from "./firebase";
-import { supabaseAnonKey } from "./supabase";
+import { apiUrl, setAuthTokenProvider } from "./apiClient";
 
 /**
- * 북콕 통합 백엔드(bookok-api) 기본 주소.
- * 개발·테스트 시 EXPO_PUBLIC_API_BASE_URL 환경변수로 덮어쓸 수 있다.
+ * bookok-api 호출 진입점.
+ *
+ * - 데이터 호출은 `apiRequest`(./apiClient)를 쓴다: JSON·오류 형식·401 재시도·429/503 처리를 맡는다.
+ * - 토큰은 기본으로 Firebase ID 토큰을 붙인다. 테스트나 다른 로그인 방식은 `setAuthTokenProvider` 로 바꿔 끼운다.
+ * - `authFetch` 는 Response 를 그대로 다루는 곳(탈퇴 등)을 위해 남긴다.
  */
-export const API_BASE_URL = (process.env.EXPO_PUBLIC_API_BASE_URL || "https://api.bookok.kr").replace(/\/$/, "");
+export * from "./apiClient";
 
-export function apiUrl(path: string): string {
-  if (!path) return path;
-  if (/^https?:\/\//.test(path)) return path;
-  const normalized = path.startsWith("/") ? path : `/${path}`;
-  return `${API_BASE_URL}${normalized}`;
-}
+setAuthTokenProvider((options) => getFirebaseIdToken(options?.forceRefresh ?? false));
 
 export interface ApiFetchOptions {
   method?: string;
@@ -60,19 +58,4 @@ export async function authFetch(pathOrUrl: string, options: ApiFetchOptions = {}
     }
   }
   return res;
-}
-
-/**
- * 전환기용 fetch 래퍼.
- * - Supabase Edge Function(`/functions/v1/`) 호출이면 apikey·Authorization 헤더를 채운다.
- * - bookok-api 호출이면 `authFetch`를 사용한다.
- */
-export async function safeFetch(url: string, options: { method?: string; headers?: Record<string, string>; body?: string } = {}) {
-  const headers: Record<string, string> = { ...(options.headers || {}) };
-  if (url.includes("/functions/v1/")) {
-    if (!headers.apikey) headers.apikey = supabaseAnonKey;
-    if (!headers.Authorization && !headers.authorization) headers.Authorization = `Bearer ${supabaseAnonKey}`;
-    return fetch(url, { ...options, headers });
-  }
-  return authFetch(url, options);
 }

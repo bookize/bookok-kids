@@ -6,9 +6,9 @@ import { BookOpen, ChevronLeft, MessageCircleHeart, Send, Sparkles } from "lucid
 import { useAuth } from "@features/auth/AuthContext";
 import { useLoginModal } from "@features/auth/LoginModalContext";
 import type { Book } from "@shared/types";
-import { toBook } from "@shared/lib/book-mapper";
-import { supabase, supabaseUrl, supabaseAnonKey } from "@shared/lib/supabase";
-import { safeFetch } from "@shared/lib/api";
+import { ApiError, apiErrorMessage } from "@shared/lib/api";
+import { bookFromRecommended } from "@shared/api/books";
+import { consultAboutChild, sendLibrarianMessage } from "@shared/api/librarian";
 import { trackEvent } from "@shared/lib/analytics";
 import { haptic } from "@shared/lib/native";
 import { storage } from "@shared/lib/storage";
@@ -58,8 +58,6 @@ export default function ChatScreen() {
   const activeChild = contextActiveChild || (children && children.length > 0 ? children[0] : null);
   // recommend: 일반 도서 추천 채팅 / consult: 독서 고민 상담
   const [mode, setMode] = useState<ChatMode>("recommend");
-  const [recentReadTitles, setRecentReadTitles] = useState<string[]>([]);
-  const [topGenre, setTopGenre] = useState("미정");
   const [messages, setMessages] = useState<Message[]>([{ role: "assistant", content: DEFAULT_GREETING }]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -101,28 +99,6 @@ export default function ChatScreen() {
     }
   }, [user, userProfile, children, isInitialized, authLoading, mode]);
 
-  // 책 제목으로 YES24 도서 정보 조회
-  const fetchBookByTitle = async (title: string): Promise<Book | null> => {
-    try {
-      const response = await safeFetch(`${supabaseUrl}/functions/v1/recommendations?query=${encodeURIComponent(title)}&apiType=ItemSearch`, {
-        method: "GET",
-        headers: {
-          "Content-Type": "application/json",
-          apikey: supabaseAnonKey,
-          Authorization: `Bearer ${supabaseAnonKey}`,
-        },
-      });
-      if (!response.ok) return null;
-      const bookData = await response.json();
-      const item = bookData?.item?.[0];
-      if (!item) return null;
-      return toBook(item);
-    } catch (e) {
-      console.error("Failed to fetch book for title:", title, e);
-      return null;
-    }
-  };
-
   // 비로그인으로 들어오면 로그인 창을 띄우고 홈으로
   useEffect(() => {
     if (isInitialized && !user && !authLoading) {
@@ -158,37 +134,6 @@ export default function ChatScreen() {
     setInput("");
     setMessages([{ role: "assistant", content: next === "consult" ? getConsultGreeting() : DEFAULT_GREETING }]);
   };
-
-  // 독서 고민 상담용: 활성 자녀의 최근 읽은 책/선호 장르 로드
-  useEffect(() => {
-    if (!user || !activeChild) {
-      setRecentReadTitles([]);
-      setTopGenre("미정");
-      return;
-    }
-    let cancelled = false;
-    (async () => {
-      const { data, error } = await supabase.from("read_books").select("observation_data, books(title, category)").eq("child_id", activeChild.id).order("read_date", { ascending: false }).limit(30);
-      if (cancelled || error || !data) return;
-      const titles: string[] = [];
-      const genreCount = new Map<string, number>();
-      for (const row of data as unknown as {
-        observation_data?: { book_title?: string } | null;
-        books?: { title?: string; category?: string } | { title?: string; category?: string }[] | null;
-      }[]) {
-        const book = Array.isArray(row.books) ? row.books[0] : row.books;
-        const title = book?.title || row.observation_data?.book_title;
-        if (title && !titles.includes(title)) titles.push(title);
-        if (book?.category) genreCount.set(book.category, (genreCount.get(book.category) || 0) + 1);
-      }
-      const top = [...genreCount.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
-      setRecentReadTitles(titles.slice(0, 10));
-      setTopGenre(top || "미정");
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [user, activeChild?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 문해력 진단 등에서 상담 모드로 진입(/chat?mode=consult)
   useEffect(() => {
@@ -256,85 +201,34 @@ export default function ChatScreen() {
     });
 
     try {
-      let requestBody: string;
-      if (mode === "consult") {
-        const age = activeChild?.age || 0;
-        const prompt = `
-            당신은 15년 경력의 아동 독서 교육 전문가이자 발달 심리학자입니다.
-            현재 자녀(${childName}, 나이: 만 ${age}세)의 독서 성향을 바탕으로 부모님의 독서 관련 고민에 답해주세요.
-
-            [자녀의 실제 독서 프로필]
-            - 이름: ${childName}
-            - 나이: 만 ${age}세
-            - 선호 독서 주제: ${topGenre}
-            - 최근에 읽은 책들: [${recentReadTitles.join(", ") || "독서 기록이 없음"}]
-
-            [부모님의 고민]
-            "${userMessage.content}"
-
-            [솔루션 작성 가이드라인]
-            1. **15년 아동 독서 전문가**로서의 어조를 사용하고, 아동 발달학 및 독서치료 요소를 가볍게 녹여 신뢰감을 주세요.
-            2. 고민을 해결할 수 있는 **구체적인 실천 전략 3가지**를 제안하되, 글머리 기호(-)로 작성하세요.
-            3. 답변에는 실제 아이의 이름인 **'${childName}'**을 언급하여 부모님의 고민에 직접 응답한다는 인상을 주세요.
-            4. 자녀의 최근 독서 성향(선호 장르나 최근 읽은 책)을 언급하며 솔루션과 연계해 조언해주세요.
-            5. 핵심 행동 팁이나 키워드는 **굵게** 표시하세요.
-            6. **[중요] 추천도서 태깅**:
-               - 만약 답변 도중 추천하고 싶은 구체적인 아동 도서가 있다면, 답변 맨 마지막 줄에 반드시 \`[RECOMMENDED_BOOKS: 책제목1, 책제목2, ...]\` 형태로 추천한 도서들의 정확한 제목을 쉼표로 구분하여 기재해주세요.
-               - 단, 가상의 책 제목이 아닌 실제 출판된 아동 도서의 정확한 제목이어야 합니다.
-               - 예: [RECOMMENDED_BOOKS: 무지개 물고기, 언제나 사랑해]
-            `;
-        requestBody = JSON.stringify({ prompt, mode: "expert" });
-      } else {
-        requestBody = JSON.stringify({ messages: [...messages.map((m) => ({ role: m.role, content: m.content })), userMessage] });
-      }
-
-      const response = await safeFetch(`${supabaseUrl}/functions/v1/chat`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          apikey: supabaseAnonKey,
-        },
-        body: requestBody,
-      });
-
-      if (!response.ok) {
-        const errData = await response.json().catch(() => ({}));
-        throw new Error(errData.error || `HTTP Error ${response.status}`);
-      }
-
-      const data = await response.json();
-      const botMessage = typeof data.result === "string" ? { role: "assistant", content: data.result, books: undefined } : data.result;
-      let content: string = botMessage.content || "";
-
-      const loadedBooks: Book[] = (botMessage.books || data.books || []) as Book[];
-
-      // 추천 도서 태그는 화면에서 지우고, 책이 없으면 제목으로 조회
-      if (content.includes("[RECOMMENDED_BOOKS:")) {
-        const match = content.match(/\[RECOMMENDED_BOOKS:\s*(.*?)\]/);
-        if (match && loadedBooks.length === 0) {
-          const identifiers = match[1]
-            .split(",")
-            .map((t: string) => t.trim())
-            .filter(Boolean);
-          for (const id of identifiers) {
-            const book = await fetchBookByTitle(id);
-            if (book) loadedBooks.push(book);
-          }
-        }
-        content = content.replace(/\[RECOMMENDED_BOOKS:\s*(.*?)\]/g, "").trim();
-      }
+      // 서버가 자녀 나이·기록(상담)이나 회원 맥락으로 프롬프트를 만들고, 예스24 키즈 도서 중에서만 책을 고른다
+      const reply =
+        mode === "consult" && activeChild
+          ? await consultAboutChild(activeChild.id, userMessage.content)
+          : await sendLibrarianMessage(
+              userMessage.content,
+              // 첫 인사말은 앱이 만든 문구라 보내지 않는다
+              messages
+                .slice(1)
+                .filter((m): m is Message & { role: "user" | "assistant" } => m.role === "user" || m.role === "assistant")
+                .map((m) => ({ role: m.role, content: m.content })),
+            );
+      const books = reply.books.map(bookFromRecommended);
 
       setMessages((prev) => [
         ...prev,
         {
-          role: botMessage.role || "assistant",
-          content,
-          books: loadedBooks.length > 0 ? loadedBooks : undefined,
+          role: "assistant",
+          content: reply.reply,
+          books: books.length > 0 ? books : undefined,
         },
       ]);
     } catch (error) {
-      console.error(error);
-      setMessages((prev) => [...prev, { role: "assistant", content: "죄송해요, 잠시 통신 에러가 발생했습니다. 다시 말씀해 주시겠어요?" }]);
+      const content =
+        error instanceof ApiError && (error.status === 429 || error.status === 503)
+          ? apiErrorMessage(error)
+          : "죄송해요, 잠시 통신 에러가 발생했습니다. 다시 말씀해 주시겠어요?";
+      setMessages((prev) => [...prev, { role: "assistant", content }]);
     } finally {
       setIsLoading(false);
     }

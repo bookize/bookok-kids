@@ -3,9 +3,11 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { ChevronLeft } from "lucide-react-native";
-import type { Book, Review } from "@shared/types";
-import { supabase, supabaseUrl, supabaseAnonKey } from "@shared/lib/supabase";
-import { safeFetch } from "@shared/lib/api";
+import type { Book } from "@shared/types";
+import { ApiError, apiErrorMessage } from "@shared/lib/api";
+import { pickObservation, createReadBook, listReadBooks } from "@shared/api/children";
+import { addScrap, bookFromApi, createReview, getBookLibraries, getKidsBook, getPublicKidsBook, isScrapped as fetchIsScrapped, listReviews, removeScrap } from "@shared/api/books";
+import type { ReviewListResponse } from "@shared/api/schema";
 import { haptic } from "@shared/lib/native";
 import { trackEvent } from "@shared/lib/analytics";
 import { useToast } from "@shared/ui/Toast";
@@ -20,9 +22,11 @@ import LibraryHoldingsSection from "@features/books/LibraryHoldingsSection";
 import ReviewSection from "@features/books/ReviewSection";
 import Yes24Attribution from "@features/books/Yes24Attribution";
 import { summarizeLoanState, type LibraryStatusDetail } from "@features/books/libraryStatus";
+import { libraryStatusFromApi, useLibraryRegion } from "@features/books/libraryRegion";
 
-// 웹 sessionStorage 대체: 앱 실행 동안만 유지하는 도서관 소장 상태 캐시
-const libStatusCache = new Map<string, LibraryStatusDetail[]>();
+// 웹 sessionStorage 대체: 앱 실행 동안만 유지하는 도서관 소장 상태 캐시(책·동네별)
+type LibraryResult = { status: "ok" | "none" | "unavailable"; baseDate: string; statuses: LibraryStatusDetail[] };
+const libStatusCache = new Map<string, LibraryResult>();
 
 type RecordData = { rating?: number; difficulty_rating?: "쉬움" | "적당" | "어려움"; reading_time_minutes?: number; observations?: Record<string, string> };
 
@@ -35,13 +39,15 @@ export default function BookDetailContent() {
   const toast = useToast();
 
   const [book, setBook] = useState<Book | null>(null);
-  const [reviews, setReviews] = useState<Review[]>([]);
+  const [reviews, setReviews] = useState<ReviewListResponse | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const { user, children, userProfile, activeChild: contextActiveChild } = useAuth();
+  const { user, children, activeChild: contextActiveChild } = useAuth();
+  const [libraryRegion] = useLibraryRegion();
 
   // 도서관 소장 현황
   const [libraryStatus, setLibraryStatus] = useState<LibraryStatusDetail[]>([]);
+  const [libraryResult, setLibraryResult] = useState<Omit<LibraryResult, "statuses"> | null>(null);
   const [libraryStatusLoading, setLibraryStatusLoading] = useState(false);
   const [selectedLibraryModal, setSelectedLibraryModal] = useState<LibraryStatusDetail | null>(null);
   const [showLibraryModal, setShowLibraryModal] = useState(false);
@@ -69,9 +75,17 @@ export default function BookDetailContent() {
     });
   }, [book, bookId]);
 
-  const fetchReviews = async () => {
-    const { data } = await supabase.from("reviews").select("*, profiles(nickname)").eq("book_id", bookId).order("created_at", { ascending: false });
-    if (data) setReviews(data as unknown as Review[]);
+  /** 서평은 ISBN-13 기준. 로그인해야 볼 수 있다(키즈 API 는 모두 로그인 필요) */
+  const fetchReviews = async (isbn13: string) => {
+    if (!user || !/^\d{13}$/.test(isbn13)) {
+      setReviews(null);
+      return;
+    }
+    try {
+      setReviews(await listReviews(isbn13, { limit: 50 }));
+    } catch (err) {
+      console.warn("Review fetch failed:", err instanceof ApiError ? `${err.status} ${err.code}` : err);
+    }
   };
 
   useEffect(() => {
@@ -84,251 +98,106 @@ export default function BookDetailContent() {
       }
 
       setLoading(true);
-      let success = false;
-
-      // 1. 우선: Edge Function 경유 YES24 상세 조회
       try {
-        const response = await safeFetch(`${supabaseUrl}/functions/v1/recommendations`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            apikey: supabaseAnonKey,
-          },
-          body: JSON.stringify({ itemId: bookId, apiType: "ItemLookUp" }),
-        });
-
-        if (response.ok) {
-          const data = await response.json();
-          if (data && data.item) {
-            const rawItem = data.item;
-            const formattedBook: Book = {
-              id: rawItem.isbn13 || rawItem.isbn || bookId,
-              bookid: rawItem.isbn13 || rawItem.isbn || bookId,
-              title: rawItem.title?.split(" - ")?.[0] || rawItem.title,
-              author:
-                rawItem.author
-                  ?.replace(/\s*\(지은이\)|\s*\(그림\)|\s*\(글\)/g, "")
-                  ?.split(",")?.[0]
-                  ?.trim() ||
-                rawItem.author ||
-                "저자 미상",
-              imgsrc: rawItem.cover,
-              category: rawItem.categoryName?.split(">")?.[1]?.trim() || rawItem.categoryName || "기타",
-              description: rawItem.description || data.description || "",
-              toc: rawItem.toc || data.toc || "",
-              pubDate: rawItem.pubDate || "",
-              publisher: rawItem.publisher || "",
-              purchaseUrl: rawItem.buyLink || undefined,
-            };
-
-            if (!cancelled) {
-              setBook(formattedBook);
-              setLoading(false);
-            }
-            success = true;
-          }
+        // 키즈 분류(어린이·유아·초등·청소년)가 아닌 책은 서버가 404 로 막는다.
+        // 로그인 전에는 공개 상세를 같은 분류 규칙으로 걸러 보여 준다
+        const detail = user ? await getKidsBook(bookId) : await getPublicKidsBook(bookId);
+        if (cancelled) return;
+        if (!detail) {
+          setBook(null);
+          return;
         }
+        setBook(bookFromApi(detail));
+        fetchReviews(detail.isbn13);
       } catch (err) {
-        console.warn("YES24 API fetch failed, trying Supabase fallback:", err);
-      }
-
-      // 2. 대체: YES24 조회 실패 시 Supabase books 조회
-      if (!success) {
-        try {
-          const { data: sbBookByIsbn, error: isbnError } = await supabase.from("books").select("*").eq("bookid", bookId).maybeSingle();
-          if (sbBookByIsbn && !isbnError) {
-            if (!cancelled) {
-              setBook(sbBookByIsbn);
-              setLoading(false);
-            }
-            success = true;
-          }
-
-          if (!success && /^\d+$/.test(bookId)) {
-            const { data: sbBookById, error: idError } = await supabase.from("books").select("*").eq("id", bookId).maybeSingle();
-            if (sbBookById && !idError) {
-              if (!cancelled) {
-                setBook(sbBookById);
-                setLoading(false);
-              }
-              success = true;
-            }
-          }
-        } catch (dbErr) {
-          console.error("Supabase fallback fetch book error:", dbErr);
-        } finally {
-          if (!cancelled) {
-            if (!success) setBook(null);
-            setLoading(false);
-          }
-        }
+        if (cancelled) return;
+        if (!(err instanceof ApiError && err.isNotFound)) console.warn("Book fetch failed:", err instanceof ApiError ? `${err.status} ${err.code}` : err);
+        setBook(null);
+      } finally {
+        if (!cancelled) setLoading(false);
       }
     };
 
     fetchBook();
-    fetchReviews();
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bookId, user]);
 
+  const bookIsbn = book ? String(book.bookid || book.id) : "";
+
   // 저장/읽음 상태 확인
   useEffect(() => {
-    if (!user || !book) return;
+    if (!user || !book || !/^\d{13}$/.test(bookIsbn)) return;
+    let cancelled = false;
 
-    const checkInteractions = async () => {
-      const isbn = String(book.bookid || book.id || bookId);
-
+    (async () => {
       // 1. 찜 여부
       try {
-        const { data: scrapData } = await supabase.from("book_scraps").select("id").eq("user_id", user.id).eq("isbn", isbn).maybeSingle();
-        setIsScrapped(!!scrapData);
+        const scrapped = await fetchIsScrapped(bookIsbn);
+        if (!cancelled) setIsScrapped(scrapped);
       } catch (scrapErr) {
-        console.warn("Error checking scrap status:", scrapErr);
+        console.warn("Error checking scrap status:", scrapErr instanceof ApiError ? `${scrapErr.status} ${scrapErr.code}` : scrapErr);
       }
 
-      // 2. 읽음 여부
+      // 2. 읽음 여부(선택한 자녀 기준)
+      if (!activeChild?.id) return;
       try {
-        // books 에 등록된 정수 id 확인
-        const { data: existingBook } = await supabase.from("books").select("id").eq("bookid", isbn).maybeSingle();
-
-        if (existingBook) {
-          let query = supabase.from("read_books").select("id").eq("book_id", existingBook.id).eq("user_id", user.id);
-          if (activeChild?.id) {
-            query = query.eq("child_id", activeChild.id);
-          }
-          const { data: readData } = await query.limit(1);
-
-          if (readData && readData.length > 0) {
-            setIsRead(true);
-            return;
-          }
-        }
-
-        // observation_data 의 isbn 으로 한 번 더 확인
-        let metaQuery = supabase.from("read_books").select("id").eq("user_id", user.id).contains("observation_data", { book_isbn: isbn });
-        if (activeChild?.id) {
-          metaQuery = metaQuery.eq("child_id", activeChild.id);
-        }
-        const { data: readByMeta } = await metaQuery.limit(1);
-
-        if (readByMeta && readByMeta.length > 0) {
-          setIsRead(true);
-        }
+        const read = await listReadBooks(activeChild.id, { isbn13: bookIsbn, limit: 1 });
+        if (!cancelled) setIsRead(read.items.length > 0);
       } catch (readErr) {
-        console.warn("Error checking read status:", readErr);
+        console.warn("Error checking read status:", readErr instanceof ApiError ? `${readErr.status} ${readErr.code}` : readErr);
       }
+    })();
+
+    return () => {
+      cancelled = true;
     };
+  }, [user, book, bookIsbn, activeChild?.id]);
 
-    checkInteractions();
-  }, [user, book, bookId, activeChild?.id]);
-
-  // 자주 가는 도서관 소장 현황
+  // 우리 동네 도서관 소장 현황(공개 API, 로그인 없이 동작)
   useEffect(() => {
-    const checkLibraryHoldings = async () => {
-      const rawLibs = userProfile?.favorite_libraries;
-      const favoriteLibs = Array.isArray(rawLibs) ? rawLibs : [];
+    const regionCode = libraryRegion?.subRegionCode;
+    if (!book || !regionCode || !/^\d{13}$/.test(bookIsbn)) {
+      setLibraryStatus([]);
+      setLibraryResult(null);
+      setLibraryStatusLoading(false);
+      return;
+    }
 
-      if (!book || favoriteLibs.length === 0) {
-        setLibraryStatus([]);
-        setLibraryStatusLoading(false);
-        return;
-      }
+    const cacheKey = `${bookIsbn}_${regionCode}`;
+    const cached = libStatusCache.get(cacheKey);
+    if (cached) {
+      setLibraryStatus(cached.statuses);
+      setLibraryResult({ status: cached.status, baseDate: cached.baseDate });
+      setLibraryStatusLoading(false);
+      return;
+    }
 
-      const isbn = book.id || book.bookid || bookId;
-      const libCodes = favoriteLibs.map((l) => l.libCode).join(",");
-      const cacheKey = `book_lib_status_${isbn}_${libCodes}`;
-
-      // 캐시가 있으면 바로 표시
-      const cached = libStatusCache.get(cacheKey);
-      if (cached && cached.length > 0) {
-        setLibraryStatus(cached);
-        setLibraryStatusLoading(false);
-        return;
-      }
-
-      setLibraryStatusLoading(true);
+    let cancelled = false;
+    setLibraryStatusLoading(true);
+    (async () => {
       try {
-        const response = await safeFetch(`${supabaseUrl}/functions/v1/library`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            apikey: supabaseAnonKey,
-            Authorization: `Bearer ${supabaseAnonKey}`,
-          },
-          body: JSON.stringify({ apiType: "book-status", isbn: isbn, libCodes: libCodes }),
-        });
-
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-        const data = await response.json();
-
-        // 결과에 도서관 이름을 붙인다
-        const statusResults: LibraryStatusDetail[] = (data.results || []).map((result: { libCode: string; hasBook?: string; loanAvailable?: string }) => {
-          const libInfo = favoriteLibs.find((l) => String(l.libCode) === String(result.libCode));
-          return {
-            libCode: result.libCode,
-            libName: libInfo?.libName || "알 수 없는 도서관",
-            hasBook: result.hasBook || "N",
-            loanAvailable: result.loanAvailable || "N",
-          };
-        });
-
-        setLibraryStatus(statusResults);
-        libStatusCache.set(cacheKey, statusResults);
+        const res = await getBookLibraries(bookIsbn, regionCode);
+        const result: LibraryResult = { status: res.status, baseDate: res.baseDate, statuses: res.libraries.map(libraryStatusFromApi) };
+        if (res.status !== "unavailable") libStatusCache.set(cacheKey, result);
+        if (cancelled) return;
+        setLibraryStatus(result.statuses);
+        setLibraryResult({ status: result.status, baseDate: result.baseDate });
       } catch (err) {
-        console.error("Library holding fetch error:", err);
-        // 스켈레톤에 머물지 않도록 기본 상태로 대체
-        const fallbackResults = favoriteLibs.map((lib) => ({
-          libCode: lib.libCode,
-          libName: lib.libName,
-          hasBook: "N",
-          loanAvailable: "N",
-        }));
-        setLibraryStatus(fallbackResults);
+        console.warn("Library holding fetch error:", err instanceof ApiError ? `${err.status} ${err.code}` : err);
+        if (cancelled) return;
+        setLibraryStatus([]);
+        setLibraryResult({ status: "unavailable", baseDate: "" });
       } finally {
-        setLibraryStatusLoading(false);
+        if (!cancelled) setLibraryStatusLoading(false);
       }
+    })();
+    return () => {
+      cancelled = true;
     };
-
-    checkLibraryHoldings();
-  }, [userProfile, book, bookId]);
-
-  // 책이 books 에 없으면 등록하고 정수 id 를 돌려준다
-  const ensureBookInDB = async (): Promise<number | null> => {
-    if (!book) return null;
-    const bookIsbn = String(book.bookid || book.id || bookId);
-
-    // 1. bookid(ISBN)로 확인
-    const { data: existingBook } = await supabase.from("books").select("id").eq("bookid", bookIsbn).maybeSingle();
-    if (existingBook) return Number(existingBook.id);
-
-    // 2. 숫자 id 면 id 로 확인
-    if (/^\d+$/.test(bookIsbn)) {
-      const { data: existingById } = await supabase.from("books").select("id").eq("id", Number(bookIsbn)).maybeSingle();
-      if (existingById) return Number(existingById.id);
-    }
-
-    // 3. books 의 INSERT 는 관리자 전용 RLS 라 일반 사용자는 등록 함수(ensure_book)를 통해 등록한다
-    const { data: newId, error: rpcError } = await supabase.rpc("ensure_book", {
-      p_bookid: bookIsbn,
-      p_title: book.title,
-      p_author: book.author || "저자 미상",
-      p_imgsrc: book.imgsrc || "",
-      p_category: book.category || "기타",
-      p_description: book.description || "",
-      p_pubdate: book.pubDate || null,
-      p_publisher: book.publisher || null,
-    });
-
-    if (rpcError || newId == null) {
-      console.warn("Failed to ensure book in DB:", rpcError);
-      return null;
-    }
-    return Number(newId);
-  };
+  }, [book, bookIsbn, libraryRegion?.subRegionCode]);
 
   const handleScrap = async () => {
     if (!user) return openLoginModal();
@@ -336,30 +205,17 @@ export default function BookDetailContent() {
 
     haptic("light");
 
-    const isbn = String(book.bookid || book.id || bookId);
+    const isbn = bookIsbn;
     const nextScrap = !isScrapped;
     setIsScrapped(nextScrap);
 
     try {
+      // 책 정보는 서버가 ISBN 으로 채운다(옛 ensure_book 불필요). 이미 그 상태여도 204
       if (nextScrap) {
-        const dbBookId = await ensureBookInDB();
-        const { error } = await supabase.from("book_scraps").upsert(
-          {
-            user_id: user.id,
-            book_id: dbBookId,
-            isbn: isbn,
-            title: book.title,
-            author: book.author || "",
-            imgsrc: book.imgsrc || "",
-            category: book.category || "기타",
-          },
-          { onConflict: "user_id,isbn" },
-        );
-        if (error) throw error;
+        await addScrap(isbn);
         toast.success("책을 찜 목록에 저장했습니다!");
       } else {
-        const { error } = await supabase.from("book_scraps").delete().eq("user_id", user.id).eq("isbn", isbn);
-        if (error) throw error;
+        await removeScrap(isbn);
         toast.success("찜하기를 취소했습니다.");
       }
       trackEvent("book_scrap", {
@@ -368,9 +224,8 @@ export default function BookDetailContent() {
         action: nextScrap ? "add" : "remove",
       });
     } catch (err) {
-      console.error("Scrap error:", err);
       setIsScrapped(!nextScrap);
-      toast.error("찜하기 처리에 실패했습니다.");
+      toast.error(apiErrorMessage(err, "찜하기 처리에 실패했습니다."));
     }
   };
 
@@ -383,11 +238,6 @@ export default function BookDetailContent() {
       return;
     }
 
-    // 책 정보가 books 에 없으면 독서 기록(book_id 필수)을 저장할 수 없으므로 미리 확인
-    if ((await ensureBookInDB()) == null) {
-      toast.error("책 정보를 저장하지 못했어요. 잠시 후 다시 시도해주세요.");
-      return;
-    }
     setShowChildModal(true);
   };
 
@@ -397,31 +247,14 @@ export default function BookDetailContent() {
     haptic("medium");
 
     try {
-      const dbBookId = await ensureBookInDB();
-      if (dbBookId == null) {
-        toast.error("책 정보를 저장하지 못했어요. 잠시 후 다시 시도해주세요.");
-        return;
-      }
-      const bookIsbn = String(book.bookid || book.id || bookId);
-
-      const { error } = await supabase.from("read_books").insert({
-        user_id: user.id,
-        child_id: Number(childId),
-        book_id: dbBookId,
-        read_date: new Date().toISOString(),
+      // 읽은 시각·책 정보(제목·표지)는 서버가 정하고 채운다
+      await createReadBook(childId, {
+        isbn13: bookIsbn,
         rating: recordData?.rating || null,
-        difficulty_rating: recordData?.difficulty_rating || null,
-        reading_time_minutes: recordData?.reading_time_minutes || null,
-        observation_data: {
-          ...(recordData?.observations || {}),
-          book_title: book.title,
-          book_author: book.author,
-          book_isbn: bookIsbn,
-          book_cover: book.imgsrc,
-        },
+        difficultyRating: recordData?.difficulty_rating || null,
+        readingTimeMinutes: recordData?.reading_time_minutes ?? null,
+        observation: pickObservation(recordData?.observations) ?? null,
       });
-
-      if (error) throw error;
 
       trackEvent("reading_log_create", {
         source: "book_detail",
@@ -434,15 +267,18 @@ export default function BookDetailContent() {
       setIsRead(true);
       setShowChildModal(false);
     } catch (err) {
-      console.error(err);
-      // read_books 는 (child_id, book_id) 유니크: 같은 아이가 같은 책을 다시 기록하면 23505
-      if ((err as { code?: string })?.code === "23505") {
+      // 같은 자녀·같은 책은 409 duplicate_record
+      if (err instanceof ApiError && err.code === "duplicate_record") {
         toast.info("이미 이 아이의 읽은 책으로 기록되어 있어요.");
         setIsRead(true);
         setShowChildModal(false);
         return;
       }
-      toast.error("저장 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.");
+      if (err instanceof ApiError && err.code === "book_not_found") {
+        toast.error("예스24에서 이 책 정보를 찾지 못해 기록할 수 없어요.");
+        return;
+      }
+      toast.error(apiErrorMessage(err, "저장 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요."));
     }
   };
 
@@ -454,30 +290,22 @@ export default function BookDetailContent() {
     }
     if (!rating || !text) return false;
 
-    await ensureBookInDB(); // 책을 먼저 등록
-
-    const { error } = await supabase.from("reviews").insert({
-      book_id: bookId,
-      user_id: user.id,
-      rating,
-      review_text: text,
-      profile_id: user.id,
-    });
-
-    if (error) {
-      toast.error("리뷰 작성 실패: " + error.message);
+    try {
+      await createReview(bookIsbn, { rating, reviewText: text.slice(0, 1000) });
+    } catch (err) {
+      if (err instanceof ApiError && err.code === "already_reviewed") toast.info("이 책에는 이미 리뷰를 남기셨어요.");
+      else toast.error("리뷰 작성 실패: " + apiErrorMessage(err));
       return false;
     }
     trackEvent("book_review_create", {
-      book_id: String(bookId),
+      book_id: bookIsbn,
       rating,
     });
-    fetchReviews();
+    fetchReviews(bookIsbn);
     return true;
   };
 
   const loanState = useMemo(() => summarizeLoanState(libraryStatus), [libraryStatus]);
-  const favoriteLibraryCount = userProfile?.favorite_libraries?.length ?? 0;
 
   const handleSelectLibrary = (status: LibraryStatusDetail) => {
     trackEvent("library_holding_click", {
@@ -526,15 +354,15 @@ export default function BookDetailContent() {
           <>
             <BookInfoHero book={book} loanState={loanState} isScrapped={isScrapped} isRead={isRead} onScrap={handleScrap} onMarkRead={handleMarkRead} />
             <LibraryHoldingsSection
-              isLoggedIn={!!user}
-              favoriteLibraryCount={favoriteLibraryCount}
+              regionLabel={libraryRegion?.label ?? null}
               loading={libraryStatusLoading}
+              resultStatus={libraryResult?.status ?? null}
+              baseDate={libraryResult?.baseDate}
               statuses={libraryStatus}
-              onLogin={openLoginModal}
-              onRegisterLibrary={() => router.push("/mypage")}
+              onRegisterRegion={() => router.push("/mypage")}
               onSelect={handleSelectLibrary}
             />
-            <ReviewSection reviews={reviews} isLoggedIn={!!user} onLogin={openLoginModal} onSubmit={submitReview} />
+            <ReviewSection data={reviews} isLoggedIn={!!user} onLogin={openLoginModal} onSubmit={submitReview} />
             <Yes24Attribution className="pb-2" />
           </>
         ) : (

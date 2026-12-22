@@ -1,6 +1,5 @@
-import { useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from "react-native";
-import { BookOpen, ChevronDown, ChevronUp, Share2, ShieldCheck, Sparkles } from "lucide-react-native";
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
+import { BookOpen, Share2, ShieldCheck, Sparkles } from "lucide-react-native";
 import { Book, Child } from "@shared/types";
 import { useAuth } from "@features/auth/AuthContext";
 import { useLoginModal } from "@features/auth/LoginModalContext";
@@ -17,47 +16,16 @@ import { BUTTON_SHADOW, CARD_SHADOW } from "./styles";
 interface ReadingAnalysisProps {
   activeChild: Child | null;
   userReadBooks: Book[];
-  getReadingAnalysis: (observations?: Record<string, string>) => void;
+  /** 서버가 최근 기록 5권과 그 기록의 관찰 내용으로 분석한다(앱이 따로 보내는 입력은 없다) */
+  getReadingAnalysis: () => void;
   loading: boolean;
   result: string;
   keywords?: string[];
 }
 
-const getAgeGroupQuestions = (age: number) => {
-  if (age < 5) {
-    return [
-      { id: "interest", label: "아이가 그림이나 소리에 반응하나요?", placeholder: "예: 그림을 짚으며 옹알이를 합니다." },
-      { id: "interaction", label: "책을 읽어줄 때 상호작용은 어떤가요?", placeholder: "예: 페이지를 직접 넘기려고 합니다." },
-    ];
-  } else if (age >= 5 && age < 7) {
-    return [
-      { id: "decoding", label: "글자를 소리내어 읽을 수 있나요?", placeholder: "예: 받침 없는 글자는 읽습니다." },
-      { id: "phonics", label: "발음이 명확한가요?", placeholder: "예: ㄹ 발음을 어려워합니다." },
-    ];
-  } else if (age >= 7 && age < 9) {
-    // 전환기 (핵심)
-    return [
-      { id: "fluency", label: "책을 끊김 없이 술술 읽나요? (유창성)", placeholder: "예: 아직 떠듬떠듬 읽는 편입니다." },
-      { id: "independence", label: "혼자서 책 한 권을 끝까지 읽나요?", placeholder: "예: 20페이지 정도는 혼자 읽습니다." },
-    ];
-  } else if (age >= 9 && age < 12) {
-    return [
-      { id: "critical", label: "책 내용을 비판적으로 질문하나요?", placeholder: "예: 주인공의 행동이 이해 안 간다고 말했습니다." },
-      { id: "vocabulary", label: "모르는 단어를 자주 물어보나요?", placeholder: "예: 추상적인 어휘를 자주 물어봅니다." },
-    ];
-  } else {
-    return [
-      { id: "advanced", label: "책을 읽고 자신의 생각을 글로 표현하나요?", placeholder: "예: 독후감을 짧게 씁니다." },
-      { id: "preference", label: "선호하는 장르가 뚜렷한가요?", placeholder: "예: 판타지 소설만 읽으려 합니다." },
-    ];
-  }
-};
-
 export default function ReadingAnalysis({ activeChild, userReadBooks, getReadingAnalysis, loading, result, keywords = [] }: ReadingAnalysisProps) {
   const { user } = useAuth();
   const { openLoginModal } = useLoginModal();
-  const [isObservationOpen, setIsObservationOpen] = useState(false);
-  const [observations, setObservations] = useState<{ [key: string]: string }>({});
 
   const handleShare = () => {
     shareContent({
@@ -67,11 +35,6 @@ export default function ReadingAnalysis({ activeChild, userReadBooks, getReading
     });
   };
 
-  const handleObservationChange = (key: string, value: string) => {
-    setObservations((prev) => ({ ...prev, [key]: value }));
-  };
-
-  const questions = activeChild ? getAgeGroupQuestions(activeChild.age) : [];
   const analyzeDisabled = loading || (user ? userReadBooks.length === 0 : false);
 
   return (
@@ -97,40 +60,11 @@ export default function ReadingAnalysis({ activeChild, userReadBooks, getReading
             )}
           </ScrollView>
 
-          {/* 관찰 내용 입력 (선택) */}
+          {/* 관찰 기록 안내: 관찰 내용은 책을 '읽었어요'로 기록할 때 남기고, 분석은 그 기록을 쓴다 */}
           {activeChild && (
-            <View className="mb-6">
-              <Pressable
-                onPress={() => setIsObservationOpen(!isObservationOpen)}
-                accessibilityRole="button"
-                accessibilityState={{ expanded: isObservationOpen }}
-                className="flex-row items-center justify-between w-full p-4 bg-blue-50 active:bg-blue-100 rounded-2xl"
-              >
-                <View className="flex-row items-center gap-2 flex-1">
-                  <ShieldCheck size={18} color="#1D4ED8" />
-                  <Text className="text-blue-700 font-bold flex-1">더 정확한 분석을 위해 관찰 내용 입력하기</Text>
-                </View>
-                {isObservationOpen ? <ChevronUp size={20} color="#1D4ED8" /> : <ChevronDown size={20} color="#1D4ED8" />}
-              </Pressable>
-
-              {isObservationOpen && (
-                <View className="mt-4 gap-4 p-4 border border-blue-100 rounded-2xl">
-                  <Text className="text-sm text-gray-500 mb-2">아이의 현재 나이(만 {activeChild.age}세)에 맞는 질문입니다. 편하게 적어주세요.</Text>
-                  {questions.map((q) => (
-                    <View key={q.id}>
-                      <Text className="text-sm font-bold text-gray-700 mb-1">{q.label}</Text>
-                      <TextInput
-                        value={observations[q.id] || ""}
-                        onChangeText={(text) => handleObservationChange(q.id, text)}
-                        placeholder={q.placeholder}
-                        placeholderTextColor="#9CA3AF"
-                        accessibilityLabel={q.label}
-                        className="w-full p-3 rounded-xl border border-gray-200 text-sm text-ink bg-white"
-                      />
-                    </View>
-                  ))}
-                </View>
-              )}
+            <View className="mb-6 flex-row items-start gap-2 p-4 bg-blue-50 rounded-2xl">
+              <ShieldCheck size={18} color="#1D4ED8" style={{ marginTop: 2 }} />
+              <Text className="text-blue-700 text-sm font-bold flex-1">책을 &apos;읽었어요&apos;로 기록할 때 남긴 관찰 내용이 분석에 반영돼요. 최근 기록 5권을 분석합니다.</Text>
             </View>
           )}
 
@@ -138,7 +72,7 @@ export default function ReadingAnalysis({ activeChild, userReadBooks, getReading
             onPress={() => {
               haptic("light");
               if (!user) return openLoginModal();
-              getReadingAnalysis(observations);
+              getReadingAnalysis();
             }}
             disabled={analyzeDisabled}
             accessibilityRole="button"
@@ -158,7 +92,6 @@ export default function ReadingAnalysis({ activeChild, userReadBooks, getReading
               </>
             )}
           </Pressable>
-          {isObservationOpen && <Text className="text-xs text-gray-400 text-center mt-2">* 입력한 정보는 AI 분석에만 활용됩니다.</Text>}
         </View>
 
         {/* 차트 또는 분석 중 안내 */}
@@ -215,7 +148,7 @@ export default function ReadingAnalysis({ activeChild, userReadBooks, getReading
           {keywords.length > 0 && <AIRecommendationList keywords={keywords} readBooks={userReadBooks} />}
 
           {/* 개인화 독서 로드맵 */}
-          <ReadingPlanRoadmap child={activeChild} readBooks={userReadBooks} keywords={keywords} analysisResult={result} />
+          <ReadingPlanRoadmap child={activeChild} keywords={keywords} />
         </View>
       )}
     </View>

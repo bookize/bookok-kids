@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import type { AuthUser } from "@shared/lib/firebase";
 import type { Child } from "@shared/types";
-import { supabase } from "@shared/lib/supabase";
+import { ApiError, apiErrorMessage } from "@shared/lib/api";
+import { createReadBook, getReadBookSummary, listReadBooks, readBookTitle } from "@shared/api/children";
+import { listScraps } from "@shared/api/books";
 import { trackEvent } from "@shared/lib/analytics";
 import { useToast } from "@shared/ui/Toast";
 
@@ -35,30 +37,18 @@ export function useReadingChallenge(user: AuthUser | null, activeChild: Child | 
       const fetchQuickPick = async () => {
         const titles = new Set<string>();
         try {
-          const { data: scraps } = await supabase.from("book_scraps").select("title").eq("user_id", user.id).limit(6);
-          if (scraps) scraps.forEach((s) => s.title && titles.add(s.title));
+          const scraps = await listScraps({ limit: 6 });
+          scraps.items.forEach((s) => s.book.title && titles.add(s.book.title));
 
           if (activeChild) {
-            const { data: readData } = await supabase
-              .from("read_books")
-              .select("observation_data, books(title)")
-              .eq("child_id", activeChild.id)
-              .order("read_date", { ascending: false })
-              .limit(6);
-            if (readData) {
-              type QuickPickRow = {
-                books?: { title?: string } | { title?: string }[] | null;
-                observation_data?: { book_title?: string } | null;
-              };
-              (readData as QuickPickRow[]).forEach((r) => {
-                const bookObj = Array.isArray(r.books) ? r.books[0] : r.books;
-                const t = bookObj?.title || r.observation_data?.book_title;
-                if (t) titles.add(t);
-              });
-            }
+            const readData = await listReadBooks(activeChild.id, { limit: 6 });
+            readData.items.forEach((r) => {
+              const t = readBookTitle(r);
+              if (t) titles.add(t);
+            });
           }
         } catch (e) {
-          console.warn("Failed to fetch quick pick books:", e);
+          console.warn("Failed to fetch quick pick books:", e instanceof ApiError ? `${e.status} ${e.code}` : e);
         }
         setQuickPickBooks(Array.from(titles));
       };
@@ -82,18 +72,17 @@ export function useReadingChallenge(user: AuthUser | null, activeChild: Child | 
       }
 
       try {
-        const { data, error } = await supabase.from("read_books").select("read_date, observation_data").eq("child_id", activeChild.id).order("read_date", { ascending: false });
+        // 요약의 readDates: 최근 90일 동안 기록이 있는 한국 날짜(YYYY-MM-DD)
+        const summary = await getReadBookSummary(activeChild.id);
 
-        if (error) throw error;
-
-        if (!data || data.length === 0) {
+        if (summary.totalCount === 0) {
           setHasReadBooks(false);
           resetAll();
           return;
         }
 
         setHasReadBooks(true);
-        const localDates = Array.from(new Set(data.map((r) => getLocalDateString(new Date(r.read_date))))).sort((a, b) => b.localeCompare(a));
+        const localDates = Array.from(new Set(summary.readDates)).sort((a, b) => b.localeCompare(a));
 
         if (localDates.length === 0) {
           resetAll();
@@ -134,11 +123,11 @@ export function useReadingChallenge(user: AuthUser | null, activeChild: Child | 
         setObtainedBadges(badges);
 
         if (readToday) {
-          const todayRecord = data.find((r) => getLocalDateString(new Date(r.read_date)) === todayStr);
-          if (todayRecord && todayRecord.observation_data) {
-            const obs = todayRecord.observation_data as { book_title?: string; review?: string };
-            setChallengeBookTitle(obs.book_title || "오늘 읽은 책");
-            setChallengeReview(obs.review || "독서 기록이 완료되었습니다.");
+          const recent = await listReadBooks(activeChild.id, { limit: 10 });
+          const todayRecord = recent.items.find((r) => getLocalDateString(new Date(r.readDate)) === todayStr);
+          if (todayRecord) {
+            setChallengeBookTitle(readBookTitle(todayRecord) || "오늘 읽은 책");
+            setChallengeReview(todayRecord.challengeReview || "독서 기록이 완료되었습니다.");
           } else {
             setChallengeBookTitle("오늘 읽은 책");
             setChallengeReview("독서 기록이 완료되었습니다.");
@@ -148,7 +137,7 @@ export function useReadingChallenge(user: AuthUser | null, activeChild: Child | 
           setChallengeReview("");
         }
       } catch (err) {
-        console.error("Error fetching challenge data:", err);
+        console.warn("Error fetching challenge data:", err instanceof ApiError ? `${err.status} ${err.code}` : err);
       }
     };
 
@@ -169,25 +158,18 @@ export function useReadingChallenge(user: AuthUser | null, activeChild: Child | 
     }
 
     try {
-      // 1. read_books 저장 (책 마스터(books)와 연결되지 않는 직접 입력 기록이라 book_id는 null)
+      // 1. 오늘의 챌린지 기록(책 없이 제목·감상만, 자녀마다 한국 날짜로 하루 한 번). 읽은 시각은 서버가 정한다
       if (user && activeChild) {
-        const { error } = await supabase.from("read_books").insert({
-          user_id: user.id,
-          child_id: activeChild.id,
-          book_id: null,
-          read_date: new Date().toISOString(),
-          observation_data: {
-            book_title: challengeBookTitle,
-            review: challengeReview,
-            is_challenge: true,
-          },
-        });
-        if (error) throw error;
+        await createReadBook(activeChild.id, { challenge: { title: challengeBookTitle.trim().slice(0, 300), review: challengeReview.trim().slice(0, 500) } });
       }
     } catch (e) {
+      if (e instanceof ApiError && e.code === "challenge_already_done") {
+        setHasReadToday(true);
+        toast.info("오늘의 독서 챌린지는 이미 기록했어요.");
+        return;
+      }
       // 저장에 실패했는데 완료로 보이면 기록이 사라지므로, 상태를 바꾸지 않고 안내한다
-      console.error("Challenge record save failed:", e);
-      toast.error("독서 기록을 저장하지 못했어요. 잠시 후 다시 시도해주세요.");
+      toast.error(apiErrorMessage(e, "독서 기록을 저장하지 못했어요. 잠시 후 다시 시도해주세요."));
       return;
     }
 

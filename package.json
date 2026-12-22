@@ -9,7 +9,7 @@
     "ios": "expo start --ios",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
-    "test": "node --test scripts/tests/literacy-scoring.test.mjs scripts/tests/literacy-content.test.mjs scripts/tests/literacy-sheets.test.mjs",
+    "test": "node --test scripts/tests/api-client.test.mjs scripts/tests/literacy-scoring.test.mjs scripts/tests/literacy-content.test.mjs scripts/tests/literacy-sheets.test.mjs",
     "literacy:generate": "node scripts/literacy/generate.mjs",
     "literacy:validate": "node scripts/literacy/validate.mjs",
     "literacy:sheets:push": "node scripts/literacy/sheets.mjs push",

@@ -2,11 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import { BarChart2, BookOpen, Bookmark, Check, ChevronRight, Edit2, User, X } from "lucide-react-native";
-import { supabase } from "@shared/lib/supabase";
-import { authFetch } from "@shared/lib/api";
+import { ApiError, apiErrorMessage, authFetch } from "@shared/lib/api";
 import { hasAppleProvider, isRecentFirebaseAuth } from "@shared/lib/firebase";
+import { updateMe } from "@shared/api/me";
+import { getReadBookSummary, listReadBooks } from "@shared/api/children";
+import { listScraps, removeScrap } from "@shared/api/books";
+import type { ReadBookItem, ScrapItem } from "@shared/api/schema";
 import { haptic } from "@shared/lib/native";
-import type { BookScrap, Child, ReadBook } from "@shared/types";
+import type { Child } from "@shared/types";
 import Screen from "@shared/ui/Screen";
 import Skeleton from "@shared/ui/Skeleton";
 import { useToast } from "@shared/ui/Toast";
@@ -43,14 +46,13 @@ export default function MyPageScreen() {
     if (!editedNickname.trim() || !user) return;
     setIsSavingNickname(true);
     try {
-      const { error } = await supabase.from("profiles").update({ nickname: editedNickname.trim() }).eq("id", user.id);
-      if (error) throw error;
+      await updateMe(editedNickname.trim().slice(0, 20));
       await refreshProfile();
       setIsEditingNickname(false);
       toast.success("닉네임이 변경되었습니다.");
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : "알 수 없는 오류";
-      toast.error("닉네임 변경 실패: " + errorMessage);
+      const message = error instanceof ApiError && error.code === "invalid_input" ? "닉네임은 1~20자로 입력해 주세요." : apiErrorMessage(error);
+      toast.error("닉네임 변경 실패: " + message);
     } finally {
       setIsSavingNickname(false);
     }
@@ -69,7 +71,7 @@ export default function MyPageScreen() {
 
   // 읽은 책
   const [readBookCount, setReadBookCount] = useState(0);
-  const [readBooks, setReadBooks] = useState<ReadBook[]>([]);
+  const [readBooks, setReadBooks] = useState<ReadBookItem[]>([]);
   const [isBooksLoading, setIsBooksLoading] = useState(false);
   const [showReadBooksModal, setShowReadBooksModal] = useState(false);
 
@@ -83,20 +85,14 @@ export default function MyPageScreen() {
     (async () => {
       setIsBooksLoading(true);
       try {
-        const { data, error, count } = await supabase
-          .from("read_books")
-          .select("*, books(*)", { count: "exact" })
-          .eq("child_id", activeChild.id)
-          .order("read_date", { ascending: false });
-        if (error) throw error;
+        // 권수는 요약, 목록은 최근 50권(읽은 시각 최신순)
+        const [summary, page] = await Promise.all([getReadBookSummary(activeChild.id), listReadBooks(activeChild.id, { limit: 50 })]);
         if (cancelled) return;
-        setReadBookCount(count || 0);
-        if (data) setReadBooks(data as ReadBook[]);
+        setReadBookCount(summary.totalCount);
+        setReadBooks(page.items);
       } catch (error) {
-        console.error("Error fetching read books:", error);
         if (cancelled) return;
-        const errorMessage = error instanceof Error ? error.message : "알 수 없는 오류";
-        toast.error("읽은 책 목록을 불러오는데 실패했습니다: " + errorMessage);
+        toast.error("읽은 책 목록을 불러오는데 실패했습니다: " + apiErrorMessage(error));
         setReadBookCount(0);
         setReadBooks([]);
       } finally {
@@ -110,7 +106,7 @@ export default function MyPageScreen() {
   }, [activeChild]);
 
   // 스크랩한 책
-  const [scrapBooks, setScrapBooks] = useState<BookScrap[]>([]);
+  const [scrapBooks, setScrapBooks] = useState<ScrapItem[]>([]);
   const [isScrapLoading, setIsScrapLoading] = useState(false);
   const [showScrapBooksModal, setShowScrapBooksModal] = useState(false);
 
@@ -118,12 +114,10 @@ export default function MyPageScreen() {
     if (!user) return;
     setIsScrapLoading(true);
     try {
-      const { data, error } = await supabase.from("book_scraps").select("*").eq("user_id", user.id).order("created_at", { ascending: false });
-      if (error) throw error;
-      setScrapBooks((data as BookScrap[]) || []);
+      const res = await listScraps({ limit: 50 });
+      setScrapBooks(res.items);
     } catch (err) {
-      console.error("Fetch scrap books error:", err);
-      toast.error("스크랩 도서 목록을 불러오지 못했습니다.");
+      toast.error(apiErrorMessage(err, "스크랩 도서 목록을 불러오지 못했습니다."));
     } finally {
       setIsScrapLoading(false);
     }
@@ -132,14 +126,12 @@ export default function MyPageScreen() {
   const handleDeleteScrap = async (isbn: string) => {
     if (!user) return;
     haptic("light");
-    setScrapBooks((prev) => prev.filter((b) => b.isbn !== isbn));
+    setScrapBooks((prev) => prev.filter((b) => (b.book.isbn13 || b.book.id) !== isbn));
     try {
-      const { error } = await supabase.from("book_scraps").delete().eq("user_id", user.id).eq("isbn", isbn);
-      if (error) throw error;
+      await removeScrap(isbn);
       toast.success("스크랩을 취소했습니다.");
     } catch (err) {
-      console.error("Delete scrap error:", err);
-      toast.error("스크랩 취소 중 오류가 발생했습니다.");
+      toast.error(apiErrorMessage(err, "스크랩 취소 중 오류가 발생했습니다."));
       fetchScrapBooks();
     }
   };

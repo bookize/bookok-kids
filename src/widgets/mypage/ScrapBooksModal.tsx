@@ -2,13 +2,14 @@ import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { BookOpen, Bookmark, Trash2, X } from "lucide-react-native";
 import Skeleton from "@shared/ui/Skeleton";
 import OptimizedImage from "@shared/ui/OptimizedImage";
-import type { BookScrap } from "@shared/types";
+import type { ScrapItem } from "@shared/api/schema";
+import { categoryName } from "@shared/api/books";
 
 interface ScrapBooksModalProps {
   isOpen: boolean;
   onClose: () => void;
   loading: boolean;
-  books: BookScrap[];
+  books: ScrapItem[];
   onOpenBook: (isbn: string) => void;
   onDelete: (isbn: string) => void;
 }
@@ -45,29 +46,29 @@ export default function ScrapBooksModal({ isOpen, onClose, loading, books, onOpe
                 <Text className="mt-1 text-xs text-gray-400">도서 상세 페이지에서 마음에 드는 책을 찜해보세요!</Text>
               </View>
             ) : (
-              books.map((book) => (
+              books.map(({ book }) => (
                 <Pressable
-                  key={book.id}
-                  onPress={() => onOpenBook(book.isbn)}
+                  key={book.isbn13 || book.id}
+                  onPress={() => onOpenBook(book.isbn13 || book.id)}
                   accessibilityRole="button"
                   className="flex-row items-center justify-between rounded-2xl border border-gray-100 bg-gray-50 p-3.5 active:bg-gray-100"
                 >
                   <View className="min-w-0 flex-1 flex-row items-center gap-3.5">
                     <View className="h-16 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gray-200">
-                      {book.imgsrc ? (
-                        <OptimizedImage src={book.imgsrc} sizePreset="thumbnail" alt={book.title} style={{ width: "100%", height: "100%" }} />
+                      {book.coverUrl ? (
+                        <OptimizedImage src={book.coverUrl} sizePreset="thumbnail" alt={book.title || ""} style={{ width: "100%", height: "100%" }} />
                       ) : (
                         <BookOpen size={16} color="#9CA3AF" />
                       )}
                     </View>
                     <View className="min-w-0 flex-1 items-start">
-                      {book.category ? (
+                      {categoryName(book.category) ? (
                         <View className="mb-1 rounded-md bg-green-50 px-1.5 py-0.5">
-                          <Text className="text-[10px] font-bold text-green-700">{book.category}</Text>
+                          <Text className="text-[10px] font-bold text-green-700">{categoryName(book.category)}</Text>
                         </View>
                       ) : null}
                       <Text numberOfLines={1} className="text-sm font-bold text-gray-900">
-                        {book.title}
+                        {book.title || "제목 정보 없음"}
                       </Text>
                       <Text numberOfLines={1} className="mt-0.5 text-xs text-gray-400">
                         {book.author || "저자 미상"}
@@ -75,7 +76,7 @@ export default function ScrapBooksModal({ isOpen, onClose, loading, books, onOpe
                     </View>
                   </View>
                   <Pressable
-                    onPress={() => onDelete(book.isbn)}
+                    onPress={() => onDelete(book.isbn13 || book.id)}
                     accessibilityRole="button"
                     accessibilityLabel="스크랩 취소"
                     className="ml-2 h-11 w-11 shrink-0 items-center justify-center rounded-xl active:bg-red-100"

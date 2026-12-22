@@ -4,7 +4,8 @@ import BottomSheet from "@shared/ui/BottomSheet";
 import SkeletonLoader from "@shared/ui/SkeletonLoader";
 import EmptyState from "@shared/ui/EmptyState";
 import OptimizedImage from "@shared/ui/OptimizedImage";
-import type { ReadBook } from "@shared/types";
+import type { ReadBookItem } from "@shared/api/schema";
+import { readBookTitle } from "@shared/api/children";
 
 interface ReadBooksSheetProps {
   open: boolean;
@@ -12,7 +13,7 @@ interface ReadBooksSheetProps {
   childName?: string;
   count: number;
   loading: boolean;
-  books: ReadBook[];
+  books: ReadBookItem[];
 }
 
 // "2025년 3월 2일" (웹 toLocaleDateString('ko-KR', long) 과 같은 모양)
@@ -43,7 +44,7 @@ export default function ReadBooksSheet({ open, onClose, childName, count, loadin
           <SkeletonLoader type="list" count={3} />
         ) : books.length > 0 ? (
           books.map((item, idx) => {
-            const diff = item.difficulty_rating ? DIFFICULTY_STYLE[item.difficulty_rating] ?? { bg: "bg-orange-50", text: "text-orange-600" } : null;
+            const diff = item.difficultyRating ? DIFFICULTY_STYLE[item.difficultyRating] ?? { bg: "bg-orange-50", text: "text-orange-600" } : null;
             return (
               <View
                 key={item.id ?? idx}
@@ -51,8 +52,8 @@ export default function ReadBooksSheet({ open, onClose, childName, count, loadin
                 style={{ borderLeftWidth: 4, borderLeftColor: "#22C55E", shadowColor: "#000", shadowOpacity: 0.05, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 1 }}
               >
                 <View className="h-28 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gray-100">
-                  {item.books?.imgsrc ? (
-                    <OptimizedImage src={item.books.imgsrc} sizePreset="thumbnail" alt="" style={{ width: "100%", height: "100%" }} />
+                  {item.book?.coverUrl ? (
+                    <OptimizedImage src={item.book.coverUrl} sizePreset="thumbnail" alt="" style={{ width: "100%", height: "100%" }} />
                   ) : (
                     <BookOpen size={32} color="#D1D5DB" />
                   )}
@@ -60,10 +61,10 @@ export default function ReadBooksSheet({ open, onClose, childName, count, loadin
                 <View className="min-w-0 flex-1 justify-between py-1">
                   <View>
                     <Text numberOfLines={1} className="text-lg font-bold leading-tight text-gray-900">
-                      {item.books?.title || item.observation_data?.book_title || "제목 없음"}
+                      {readBookTitle(item) || "제목 없음"}
                     </Text>
                     <Text numberOfLines={1} className="mt-1 text-sm text-gray-400">
-                      {item.books?.author || "저자 미상"}
+                      {item.isChallenge ? "오늘의 독서 챌린지" : item.book?.author || "저자 미상"}
                     </Text>
                   </View>
                   <View className="mt-3">
@@ -74,13 +75,13 @@ export default function ReadBooksSheet({ open, onClose, childName, count, loadin
                           <Text className="text-xs font-black text-yellow-700">{item.rating}</Text>
                         </View>
                       ) : null}
-                      {item.difficulty_rating && diff ? (
+                      {item.difficultyRating && diff ? (
                         <View className={`rounded-lg px-2.5 py-1 ${diff.bg}`}>
-                          <Text className={`text-[10px] font-black uppercase tracking-wider ${diff.text}`}>{item.difficulty_rating}</Text>
+                          <Text className={`text-[10px] font-black uppercase tracking-wider ${diff.text}`}>{item.difficultyRating}</Text>
                         </View>
                       ) : null}
                     </View>
-                    <Text className="text-[11px] font-bold text-gray-400">{formatKoreanDate(item.read_date)} 읽음</Text>
+                    <Text className="text-[11px] font-bold text-gray-400">{formatKoreanDate(item.readDate)} 읽음</Text>
                   </View>
                 </View>
               </View>

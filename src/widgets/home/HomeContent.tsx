@@ -12,13 +12,11 @@ import RecommendationSection from "@features/books/RecommendationSection";
 import Yes24Attribution from "@features/books/Yes24Attribution";
 import { getChildRecommendationParams } from "@features/books/recommendationEngine";
 import { getInterestTopic, parseInterestIds } from "@features/books/interestTopics";
-import { fetchInterestPicks, type InterestPick } from "@features/books/interestPicks";
+import { fetchChildPicks, fetchKidsSearchBooks, fetchTabBooks, type ChildPicks } from "@features/books/bookSources";
 import ChildOnboardingModal from "@features/children/ChildOnboardingModal";
 import InterestSheet from "@features/children/InterestSheet";
 import InterestPromptCard from "@features/children/InterestPromptCard";
-import { supabaseUrl, supabaseAnonKey } from "@shared/lib/supabase";
-import { safeFetch } from "@shared/lib/api";
-import { toBook, type BookApiItem } from "@shared/lib/book-mapper";
+import { ApiError } from "@shared/lib/api";
 import { storage } from "@shared/lib/storage";
 import MainPopup from "@shared/ui/MainPopup";
 import LibrarianTooltip from "@shared/ui/LibrarianTooltip";
@@ -39,15 +37,11 @@ const SECTION_TO_MENU: Record<string, string> = {
 
 const firstParam = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
-const recommendationsFetch = (body: Record<string, unknown>) =>
-  safeFetch(`${supabaseUrl}/functions/v1/recommendations`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      apikey: supabaseAnonKey,
-    },
-    body: JSON.stringify(body),
-  });
+const logFetchError = (label: string, e: unknown) => {
+  // 비로그인(401)은 정상 흐름이라 남기지 않는다
+  if (e instanceof ApiError && e.status === 401) return;
+  console.warn(label, e instanceof ApiError ? `${e.status} ${e.code}` : e);
+};
 
 /** 홈 화면(웹 HomeContent 모바일 뷰 이식). `?section=` 더보기 목록, `?onboarding=child` 자녀 등록 */
 export default function HomeContent() {
@@ -76,7 +70,7 @@ export default function HomeContent() {
 
   // 관심사 기반 추천 (관심사가 설정된 자녀 전용)
   const [interestSheetOpen, setInterestSheetOpen] = useState(false);
-  const [interestPicks, setInterestPicks] = useState<InterestPick[]>([]);
+  const [interestPicks, setInterestPicks] = useState<ChildPicks["groups"]>([]);
   const [interestTab, setInterestTab] = useState("");
   const [promptDismissed, setPromptDismissed] = useState(false);
 
@@ -156,117 +150,107 @@ export default function HomeContent() {
     toast.success(`${child.name}의 프로필로 전환되었습니다.`);
   };
 
-  // 아이 맞춤 추천 (관심사가 없을 때)
+  // 아이 맞춤 추천: 자녀가 있으면 서버가 자녀 관심사(관심사별 묶음)·나이(연령 기준 한 묶음)로 고른다.
+  // 자녀가 없으면 어린이 베스트셀러·신간. 키즈 API 는 로그인이 필요해 비로그인이면 비어 있다.
+  const activeChildId = activeChild?.id;
   useEffect(() => {
-    if (interestKey) return; // 관심사가 있으면 아래 interest 추천이 대신 노출됨
+    let cancelled = false;
     const fetchCustomPicks = async () => {
+      if (!user) {
+        setCustomBooks([]);
+        setInterestPicks([]);
+        setCustomLoading(false);
+        return;
+      }
+      // 자녀·정렬이 바뀌면 이전 결과를 지운다(실패했을 때 다른 자녀의 추천이 남지 않게)
+      setCustomBooks([]);
+      setInterestPicks([]);
       setCustomLoading(true);
       try {
-        const config = getChildRecommendationParams(activeChild, customSort);
-        const response = await recommendationsFetch({
-          query: config.query,
-          categoryId: config.categoryId,
-          sort: config.sort,
-          apiType: config.apiType,
-        });
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-        const data = await response.json();
-        if (data) {
-          const items: BookApiItem[] = data.item?.slice(0, 8) || [];
-          setCustomBooks(items.map(toBook));
+        if (activeChildId) {
+          const picks = await fetchChildPicks(activeChildId, customSort);
+          if (cancelled) return;
+          if (picks.basis === "interests") {
+            setInterestPicks(picks.groups);
+            setCustomBooks([]);
+          } else {
+            setInterestPicks([]);
+            setCustomBooks((picks.groups[0]?.books ?? []).slice(0, 8));
+          }
+        } else {
+          const books = await fetchTabBooks({ label: "어린이", rankingAge: "child" }, customSort);
+          if (cancelled) return;
+          setInterestPicks([]);
+          setCustomBooks(books.slice(0, 8));
         }
       } catch (e) {
-        console.error("Custom books fetch error:", e);
+        logFetchError("Custom books fetch error:", e);
       } finally {
-        setCustomLoading(false);
+        if (!cancelled) setCustomLoading(false);
       }
     };
     fetchCustomPicks();
-  }, [activeChild, customSort, interestKey]);
-
-  // 관심사 기반 추천: 관심사/연령이 바뀔 때만 1회 호출하고, 탭 전환은 클라이언트에서 필터링
-  useEffect(() => {
-    if (!interestKey) {
-      setInterestPicks([]);
-      return;
-    }
-    let cancelled = false;
-    setCustomLoading(true);
-    fetchInterestPicks(interestKey.split(","), activeChild?.age ?? 6)
-      .then((picks) => {
-        if (!cancelled) setInterestPicks(picks);
-      })
-      .catch((e) => console.error("Interest picks fetch error:", e))
-      .finally(() => {
-        if (!cancelled) setCustomLoading(false);
-      });
     return () => {
       cancelled = true;
     };
-  }, [interestKey, activeChild?.age, activeChild?.type]);
+    // 관심사가 바뀌면 서버 추천도 바뀐다
+  }, [user, activeChildId, customSort, interestKey]);
 
-  const customDisplayBooks = useMemo(
-    () => (interestKey ? interestPicks.filter((p) => p.interestId === activeInterestTab).slice(0, 8).map((p) => p.book) : customBooks),
-    [interestKey, interestPicks, activeInterestTab, customBooks],
-  );
+  const customDisplayBooks = useMemo(() => {
+    if (interestPicks.length === 0) return customBooks;
+    const group = interestPicks.find((g) => g.interestId === activeInterestTab) ?? interestPicks[0];
+    return group.books.slice(0, 8);
+  }, [interestPicks, activeInterestTab, customBooks]);
 
-  // 사서 추천
+  // 사서 추천(키즈 도서 검색). 인기순은 검색 순서, 최신순은 출간일 순
   useEffect(() => {
+    let cancelled = false;
     const fetchLibrarianPicks = async () => {
+      if (!user) {
+        setLibrarianBooks([]);
+        setLibrarianLoading(false);
+        return;
+      }
       setLibrarianLoading(true);
       try {
-        const response = await recommendationsFetch({ apiType: "ItemList", queryType: "ItemEditorChoice", categoryId: "1108" });
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-        const data = await response.json();
-        if (data) {
-          const items: BookApiItem[] = data.item || [];
-          // 인기순/최신순은 클라이언트에서 정렬
-          const sortedItems = [...items].sort((a, b) => {
-            if (librarianSort === "popular") {
-              return (b.salesPoint || 0) - (a.salesPoint || 0);
-            }
-            const dateA = a.pubDate ? new Date(a.pubDate).getTime() : 0;
-            const dateB = b.pubDate ? new Date(b.pubDate).getTime() : 0;
-            return dateB - dateA;
-          });
-          setLibrarianBooks(sortedItems.slice(0, 8).map(toBook));
-        }
+        const books = await fetchKidsSearchBooks("사서추천", librarianSort);
+        if (!cancelled) setLibrarianBooks(books.slice(0, 8));
       } catch (e) {
-        console.error("Librarian books error:", e);
+        logFetchError("Librarian books error:", e);
       } finally {
-        setLibrarianLoading(false);
+        if (!cancelled) setLibrarianLoading(false);
       }
     };
     fetchLibrarianPicks();
-  }, [librarianSort]);
+    return () => {
+      cancelled = true;
+    };
+  }, [user, librarianSort]);
 
-  // 수상작
+  // 수상작(키즈 도서 검색)
   useEffect(() => {
+    let cancelled = false;
     const fetchAwardPicks = async () => {
+      if (!user) {
+        setAwardBooks([]);
+        setAwardLoading(false);
+        return;
+      }
       setAwardLoading(true);
       try {
-        const sortType = awardSort === "popular" ? "SalesPoint" : "PublishTime";
-        const response = await recommendationsFetch({ query: "문학상", apiType: "ItemSearch", sort: sortType, categoryId: "1108" });
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-        const data = await response.json();
-        if (data) {
-          const items: BookApiItem[] = data.item?.slice(0, 8) || [];
-          setAwardBooks(items.map(toBook));
-        }
+        const books = await fetchKidsSearchBooks("문학상", awardSort);
+        if (!cancelled) setAwardBooks(books.slice(0, 8));
       } catch (e) {
-        console.error(e);
+        logFetchError("Award books error:", e);
       } finally {
-        setAwardLoading(false);
+        if (!cancelled) setAwardLoading(false);
       }
     };
     fetchAwardPicks();
-  }, [awardSort]);
+    return () => {
+      cancelled = true;
+    };
+  }, [user, awardSort]);
 
   const submitSearch = () => {
     if (!searchQuery.trim()) return;
@@ -302,14 +286,13 @@ export default function HomeContent() {
                 title="아이 맞춤 추천 도서"
                 subtitle={activeChild ? `${activeChild.name}의 연령과 선호 주제를 바탕으로 구성한 추천 도서` : "우리 아이를 위한 맞춤 추천 도서"}
                 query={customRecParams.query}
-                categoryId={customRecParams.categoryId}
               />
             ) : null}
-            {activeSubMenu === "사서 추천" ? <RecommendationSection title="사서 추천" subtitle="전국 도서관 사서들이 엄선한 올해의 필독서" query="사서추천" categoryId="1108" /> : null}
+            {activeSubMenu === "사서 추천" ? <RecommendationSection title="사서 추천" subtitle="전국 도서관 사서들이 엄선한 올해의 필독서" query="사서추천" /> : null}
             {activeSubMenu === "연령별 추천 도서" ? (
-              <RecommendationSection title="연령별 매칭 도서" subtitle="우리 아이 발달 단계에 맞춘 연령별 추천 도서" query="베스트셀러" categoryId="1108" />
+              <RecommendationSection title="연령별 매칭 도서" subtitle="우리 아이 발달 단계에 맞춘 연령별 추천 도서" />
             ) : null}
-            {activeSubMenu === "수상 도서작" ? <RecommendationSection title="수상 도서작" subtitle="문학상 수상으로 작품성을 인정받은 수작" query="수상작" categoryId="1108" /> : null}
+            {activeSubMenu === "수상 도서작" ? <RecommendationSection title="수상 도서작" subtitle="문학상 수상으로 작품성을 인정받은 수작" query="문학상" /> : null}
           </ScrollView>
         </View>
       ) : (
@@ -597,7 +580,7 @@ export default function HomeContent() {
         }}
       />
 
-      <MainPopup />
+      <MainPopup enabled={!!user} />
     </View>
   );
 }

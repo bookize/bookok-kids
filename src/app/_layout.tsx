@@ -8,7 +8,6 @@ import { hydrateStorage } from "@shared/lib/storage";
 import { ToastProvider } from "@shared/ui/Toast";
 import { AuthProvider } from "@features/auth/AuthContext";
 import { LoginModalProvider } from "@features/auth/LoginModalContext";
-import ServiceStayTracker from "@widgets/layout/ServiceStayTracker";
 import MobileUX from "@widgets/layout/MobileUX";
 import SplashOverlay from "@widgets/layout/SplashOverlay";
 
@@ -33,7 +32,6 @@ export default function RootLayout() {
         <AuthProvider>
           <LoginModalProvider>
             <StatusBar style="dark" />
-            <ServiceStayTracker />
             <MobileUX />
             <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: "#FDFDFD" } }}>
               <Stack.Screen name="(tabs)" options={{ animation: "fade" }} />

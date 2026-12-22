@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { supabase } from "@shared/lib/supabase";
+import { apiErrorMessage } from "@shared/lib/api";
+import { updateChild } from "@shared/api/children";
 import BottomSheet from "@shared/ui/BottomSheet";
 import { useToast } from "@shared/ui/Toast";
 import { useAuth } from "@features/auth/AuthContext";
@@ -41,11 +42,10 @@ function InterestSheetBody({ onClose, child }: Omit<InterestSheetProps, "open">)
   const handleSave = async () => {
     if (!user || selected.length === 0 || saving) return;
     setSaving(true);
-    const { error } = await supabase.from("children").update({ preferred_topics: selected }).eq("id", child.id).eq("parent_id", user.id);
-
-    if (error) {
-      console.error("Interest save error:", error);
-      toast.error("관심사를 저장하지 못했어요. 잠시 후 다시 시도해주세요.");
+    try {
+      await updateChild(child.id, { preferredTopics: selected });
+    } catch (err) {
+      toast.error(apiErrorMessage(err, "관심사를 저장하지 못했어요. 잠시 후 다시 시도해주세요."));
       setSaving(false);
       return;
     }

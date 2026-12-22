@@ -4,7 +4,6 @@ import { LinearGradient } from "expo-linear-gradient";
 import { Award, MessageSquareHeart, RotateCcw, Share2, ShieldCheck } from "lucide-react-native";
 import { Child, LiteracyAssessment } from "@shared/types";
 import { AREA_METADATA, buildRadarChartData, isLegacyScoring } from "@features/literacy/scoring";
-import { useLoginModal } from "@features/auth/LoginModalContext";
 import { LiteracyShareCard, buildShareUrl, renderLiteracyShareCard, shareOrDownloadCard } from "@features/literacy/shareCard";
 import { trackEvent } from "@shared/lib/analytics";
 import MarkdownText from "@shared/ui/MarkdownText";
@@ -23,7 +22,6 @@ interface LiteracyReportViewProps {
 }
 
 export default function LiteracyReportView({ assessment, child, onRetake, onConsultAI, compact = false }: LiteracyReportViewProps) {
-  const { openLoginModal } = useLoginModal();
   const toast = useToast();
   const childName = child?.name || "우리 아이";
   const radarData = buildRadarChartData(assessment);
@@ -81,18 +79,7 @@ export default function LiteracyReportView({ assessment, child, onRetake, onCons
 
       {assessment.saved === false && (
         <View accessibilityRole="alert" className="bg-amber-50 border border-amber-200 rounded-2xl p-4 gap-3">
-          <Text className="text-xs font-bold text-amber-900 leading-relaxed">
-            {assessment.save_status === "guest"
-              ? "로그인하지 않아 이 결과는 저장되지 않았어요. 이 화면을 벗어나면 사라져요."
-              : assessment.save_status === "no_child"
-                ? "자녀를 등록하고 진단하면 결과가 저장돼요. 이 화면을 벗어나면 이번 결과는 사라져요."
-                : "결과를 저장하지 못했어요. 이 화면을 벗어나면 사라지니 공유 카드로 먼저 남겨 두세요."}
-          </Text>
-          {assessment.save_status === "guest" && (
-            <Pressable onPress={openLoginModal} accessibilityRole="button" className="self-start bg-[#16A34A] active:bg-green-700 px-4 py-2 min-h-11 justify-center rounded-xl">
-              <Text className="text-white text-xs font-black">로그인하고 저장하기</Text>
-            </Pressable>
-          )}
+          <Text className="text-xs font-bold text-amber-900 leading-relaxed">결과를 저장하지 못했어요. 이 화면을 벗어나면 사라지니 공유 카드로 먼저 남겨 두세요.</Text>
         </View>
       )}
       {isLegacyScoring(assessment) && (

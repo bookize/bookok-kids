@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { Star } from "lucide-react-native";
-import type { Review } from "@shared/types";
+import type { ReviewListResponse } from "@shared/api/schema";
 
 const INITIAL_VISIBLE = 2;
 const DISTRIBUTION_ROWS = [5, 4, 3] as const;
@@ -11,7 +11,8 @@ const stars = (rating: number) => "★".repeat(rating) + "☆".repeat(5 - rating
 const formatDate = (iso: string) => iso.slice(0, 10).replace(/-/g, ".");
 
 interface ReviewSectionProps {
-  reviews: Review[];
+  /** 서평 목록과 책 전체 기준 평균·건수·별점 분포(서버 계산) */
+  data: ReviewListResponse | null;
   isLoggedIn: boolean;
   onLogin: () => void;
   /** 성공하면 true */
@@ -19,7 +20,8 @@ interface ReviewSectionProps {
 }
 
 /** 독자 리뷰: 평균/분포, 리뷰 목록(2개 + 더보기), 작성 폼 */
-export default function ReviewSection({ reviews, isLoggedIn, onLogin, onSubmit }: ReviewSectionProps) {
+export default function ReviewSection({ data, isLoggedIn, onLogin, onSubmit }: ReviewSectionProps) {
+  const reviews = useMemo(() => data?.items ?? [], [data]);
   const [expanded, setExpanded] = useState(false);
   const [writing, setWriting] = useState(false);
   const [rating, setRating] = useState(0);
@@ -27,15 +29,9 @@ export default function ReviewSection({ reviews, isLoggedIn, onLogin, onSubmit }
   const [submitting, setSubmitting] = useState(false);
 
   const stats = useMemo(() => {
-    const count = reviews.length;
-    const countByScore = new Map<number, number>();
-    let sum = 0;
-    for (const r of reviews) {
-      sum += r.rating;
-      countByScore.set(r.rating, (countByScore.get(r.rating) ?? 0) + 1);
-    }
-    return { count, average: count ? sum / count : 0, countByScore };
-  }, [reviews]);
+    const countByScore = new Map<number, number>((data?.ratingCounts ?? []).map((r) => [r.rating, r.count]));
+    return { count: data?.totalCount ?? 0, average: data?.averageRating ?? 0, countByScore };
+  }, [data]);
 
   const visible = expanded ? reviews : reviews.slice(0, INITIAL_VISIBLE);
   const canSubmit = !!rating && !!text.trim() && !submitting;
@@ -77,7 +73,7 @@ export default function ReviewSection({ reviews, isLoggedIn, onLogin, onSubmit }
 
           <View className="mt-4 gap-4">
             {visible.map((review) => {
-              const nickname = review.profiles?.nickname || "사용자";
+              const nickname = review.nickname || "사용자";
               return (
                 <View key={review.id} className="gap-2 rounded-[8px] bg-[#F8F8F8] p-[17px]">
                   <View className="flex-row items-center gap-2">
@@ -86,11 +82,11 @@ export default function ReviewSection({ reviews, isLoggedIn, onLogin, onSubmit }
                     </View>
                     <View className="gap-0.5">
                       <Text className="text-[13px] font-bold text-black">{nickname}</Text>
-                      <Text className="text-[10px] font-medium text-black">{formatDate(review.created_at)}</Text>
+                      <Text className="text-[10px] font-medium text-black">{formatDate(review.createdAt)}</Text>
                     </View>
                   </View>
-                  <Text className="text-[12px] font-medium text-[#01C950]">{stars(review.rating)}</Text>
-                  <Text className="text-[13px] font-medium text-black">{review.review_text}</Text>
+                  <Text className="text-[12px] font-medium text-[#01C950]">{stars(review.rating ?? 0)}</Text>
+                  <Text className="text-[13px] font-medium text-black">{review.reviewText}</Text>
                 </View>
               );
             })}

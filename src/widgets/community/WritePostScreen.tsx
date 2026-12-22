@@ -6,7 +6,8 @@ import * as ImagePicker from "expo-image-picker";
 import { File } from "expo-file-system";
 import { Check, ChevronDown, ChevronLeft, Lock } from "lucide-react-native";
 import { useAuth } from "@features/auth/AuthContext";
-import { supabase } from "@shared/lib/supabase";
+import { ApiError, apiErrorMessage } from "@shared/lib/api";
+import { COMMUNITY_IMAGE_MAX_BYTES, createPost, POST_CATEGORIES, uploadCommunityImage, type CommunityImageType, type PostCategory } from "@shared/api/community";
 import { storage } from "@shared/lib/storage";
 import { trackEvent } from "@shared/lib/analytics";
 import Screen from "@shared/ui/Screen";
@@ -16,18 +17,30 @@ import AppHeader from "@widgets/layout/AppHeader";
 import ChildSafetyBanner from "@shared/ui/ChildSafetyBanner";
 import ParentalGateModal from "@shared/ui/ParentalGateModal";
 
-const CATEGORIES = ["유아동 독서 고민", "유아동 교육 고민", "자유게시판"];
+const CATEGORIES = POST_CATEGORIES;
 
 type PickedImage = { uri: string; name: string; mimeType?: string };
+
+/** 서버가 받는 형식(JPEG·PNG)만 고른다. 실제 형식은 서버가 파일 앞부분으로 다시 확인한다 */
+const imageContentType = (image: PickedImage): CommunityImageType | null => {
+  const mime = image.mimeType?.toLowerCase();
+  if (mime === "image/jpeg" || mime === "image/jpg") return "image/jpeg";
+  if (mime === "image/png") return "image/png";
+  if (mime) return null;
+  const ext = image.name.split(".").pop()?.toLowerCase();
+  if (ext === "jpg" || ext === "jpeg") return "image/jpeg";
+  if (ext === "png") return "image/png";
+  return null;
+};
 
 /** 새 게시글 작성(보호자 확인 후 등록) */
 export default function WritePostScreen() {
   const router = useRouter();
   const toast = useToast();
-  const { user, userProfile } = useAuth();
+  const { user } = useAuth();
 
   const [title, setTitle] = useState("");
-  const [category, setCategory] = useState("유아동 독서 고민");
+  const [category, setCategory] = useState<PostCategory>("유아동 독서 고민");
   const [content, setContent] = useState("");
   const [imageFile, setImageFile] = useState<PickedImage | null>(null);
   const [loading, setLoading] = useState(false);
@@ -39,7 +52,13 @@ export default function WritePostScreen() {
 
   const handlePickImage = async () => {
     try {
-      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsMultipleSelection: false });
+      // 서버는 JPEG·PNG 5MB 까지만 받는다. iOS HEIC 는 호환 모드로 JPEG 로 받고, 품질을 낮춰 용량을 줄인다
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        allowsMultipleSelection: false,
+        quality: 0.8,
+        preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
+      });
       if (result.canceled || !result.assets?.[0]) return;
       const asset = result.assets[0];
       const name = asset.fileName || asset.uri.split("/").pop() || "image.jpg";
@@ -65,56 +84,58 @@ export default function WritePostScreen() {
     if (!title || !content || !user) return;
     setLoading(true);
 
-    let imageUrl: string | null = null;
+    let imageKey: string | null = null;
 
     if (imageFile) {
-      const fileExt = imageFile.name.split(".").pop();
-      const fileName = `${Math.random()}.${fileExt}`;
-      const filePath = `${user.id}/${fileName}`;
-
-      let uploadError: unknown = null;
       try {
-        // 파일 바이트를 읽어 그대로 업로드(웹 File 업로드와 같은 버킷·경로)
-        const bytes = await new File(imageFile.uri).arrayBuffer();
-        const { error } = await supabase.storage.from("post_images").upload(filePath, bytes, { contentType: imageFile.mimeType || `image/${fileExt === "jpg" ? "jpeg" : fileExt}` });
-        uploadError = error;
+        const file = new File(imageFile.uri);
+        const contentType = imageContentType(imageFile);
+        if (!contentType) {
+          toast.error("JPG·PNG 이미지만 올릴 수 있어요.");
+          setLoading(false);
+          return;
+        }
+        if (file.size > COMMUNITY_IMAGE_MAX_BYTES) {
+          toast.error("이미지는 5MB 이하만 올릴 수 있어요.");
+          setLoading(false);
+          return;
+        }
+        // 파일 바이트를 그대로 보낸다(서버가 위치·기기 정보를 지우고 비공개 버킷에 저장)
+        imageKey = await uploadCommunityImage(await file.arrayBuffer(), contentType);
       } catch (e) {
-        uploadError = e;
-      }
-
-      if (uploadError) {
-        console.error("Image upload failed:", uploadError);
-        toast.error("이미지 업로드에 실패했습니다. 잠시 후 다시 시도하거나 이미지를 제외하고 작성해주세요.");
+        console.warn("Image upload failed:", e instanceof ApiError ? `${e.status} ${e.code}` : e);
+        const message =
+          e instanceof ApiError && e.code === "invalid_image"
+            ? "JPG·PNG 이미지만 올릴 수 있어요."
+            : e instanceof ApiError && e.code === "image_too_large"
+              ? "이미지는 5MB 이하만 올릴 수 있어요."
+              : e instanceof ApiError && (e.status === 429 || e.status === 503 || e.code === "community_terms_required")
+                ? apiErrorMessage(e)
+                : "이미지 업로드에 실패했습니다. 잠시 후 다시 시도하거나 이미지를 제외하고 작성해주세요.";
+        toast.error(message);
         setLoading(false);
         return;
-      } else {
-        const { data } = supabase.storage.from("post_images").getPublicUrl(filePath);
-        imageUrl = data.publicUrl;
       }
     }
 
-    const { error } = await supabase.from("posts").insert({
-      title,
-      content,
-      category,
-      user_id: user.id,
-      author_nickname: userProfile?.nickname || user.user_metadata?.name || "익명",
-      views: 0,
-      likes: 0,
-      image_url: imageUrl,
-    });
-
-    if (error) {
-      toast.error("글 작성 실패: " + error.message);
+    try {
+      await createPost({ title: title.trim(), content: content.trim(), category, imageKey });
+    } catch (e) {
+      toast.error(
+        e instanceof ApiError && e.code === "community_terms_required"
+          ? "커뮤니티 이용 규약에 동의해야 글을 쓸 수 있어요. 커뮤니티 화면에서 동의해 주세요."
+          : apiErrorMessage(e, "글 작성에 실패했습니다."),
+      );
       setLoading(false);
-    } else {
-      trackEvent("community_post_create", {
-        category,
-        has_image: Boolean(imageUrl),
-      });
-      toast.success("글이 등록되었습니다.");
-      router.navigate("/community");
+      return;
     }
+
+    trackEvent("community_post_create", {
+      category,
+      has_image: Boolean(imageKey),
+    });
+    toast.success("글이 등록되었습니다.");
+    router.navigate("/community");
   };
 
   const disabledCls = !isSocialEnabled ? "opacity-50" : "";
@@ -158,6 +179,7 @@ export default function WritePostScreen() {
             <Text className="mb-2 ml-1 text-xs font-bold uppercase tracking-wider text-gray-400">제목</Text>
             <TextInput
               value={title}
+              maxLength={100}
               onChangeText={setTitle}
               editable={isSocialEnabled}
               placeholder="제목을 입력하세요 (실명, 전화번호 등 개인정보 공유 금지)"
@@ -201,6 +223,7 @@ export default function WritePostScreen() {
             <Text className="mb-2 ml-1 text-xs font-bold uppercase tracking-wider text-gray-400">내용</Text>
             <TextInput
               value={content}
+              maxLength={5000}
               onChangeText={setContent}
               editable={isSocialEnabled}
               multiline
