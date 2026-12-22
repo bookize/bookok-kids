@@ -8,18 +8,18 @@ import {
   type AuthUser,
   type FirebaseUser,
 } from "@shared/lib/firebase";
-import { supabase } from "@shared/lib/supabase";
 import { storage } from "@shared/lib/storage";
 import type { Child, Profile } from "@shared/types";
-import { calculateExactAge } from "@shared/lib/age-utils";
+import { childFromApi, listChildren } from "@shared/api/children";
+import { getMe } from "@shared/api/me";
 import { signOutNativeProviders } from "./oauth";
 
 /**
  * 로그인·회원·자녀 상태 (Firebase Auth 기반).
  * - 인증·토큰·로그아웃은 Firebase Auth로 동작한다.
  * - `getIdToken()`을 통해 서버 API 호출용 `Authorization: Bearer <Firebase ID 토큰>`을 제공한다.
- * - 전환기(#50 완료 전) 동안 `profiles`·`children` 조회는 기존 Supabase를 폴백으로 유지하되,
- *   Firebase 계정에 대응하는 행이 없어도 앱이 멈추지 않도록 메타데이터 기본값으로 처리한다.
+ * - 회원 정보는 bookok-api `GET /api/v1/me`, 자녀는 `GET /api/v1/kids/children`에서 읽는다.
+ *   서버가 응답하지 않으면(점검·네트워크) Firebase 계정 정보로 기본 프로필을 만들어 앱이 멈추지 않게 한다.
  */
 interface AuthContextType {
   user: AuthUser | null;
@@ -105,15 +105,21 @@ export function AuthProvider({ children: providerChildren }: { children: ReactNo
     if (current) storage.setItem(ACTIVE_CHILD_KEY, String(current.id));
   }, [children]);
 
-  const fetchUserProfile = useCallback(async (userId: string, currentUser?: AuthUser) => {
+  const fetchUserProfile = useCallback(async (_userId: string, currentUser?: AuthUser) => {
     try {
       const fetchTask = async (): Promise<Profile | null> => {
-        const { data: profile } = await supabase.from("profiles").select("*").eq("id", userId).maybeSingle();
-        if (profile) {
-          setUserProfile(profile as Profile);
-          return profile as Profile;
-        }
-        return currentUser ? getProfileFromUser(currentUser) : null;
+        const me = await getMe();
+        const fallback = currentUser ? getProfileFromUser(currentUser) : null;
+        const profile: Profile = {
+          id: me.id,
+          nickname: me.nickname || fallback?.nickname || "User",
+          role: "user",
+          is_admin: false,
+          email: currentUser?.email ?? undefined,
+          created_at: me.createdAt,
+        };
+        setUserProfile(profile);
+        return profile;
       };
       const profile = await withTimeout(fetchTask(), 4000, currentUser ? getProfileFromUser(currentUser) : null);
       if (profile) setUserProfile(profile);
@@ -128,22 +134,9 @@ export function AuthProvider({ children: providerChildren }: { children: ReactNo
   const fetchChildrenData = useCallback(async (userId: string) => {
     try {
       const fetchTask = async (): Promise<Child[]> => {
-        const { data, error } = await supabase.from("children").select("*, birthdate, gender, preferred_topics").eq("parent_id", userId);
-        if (error) throw error;
-        if (data) {
-          type ChildRow = Omit<Child, "age" | "gender" | "preferred_topics"> & { gender?: string | null; preferred_topics?: unknown };
-          const list = (data as ChildRow[]).map((child) => ({
-            ...child,
-            age: calculateExactAge(child.birthdate),
-            gender: child.gender || undefined,
-            preferred_topics: Array.isArray(child.preferred_topics) ? (child.preferred_topics as string[]) : [],
-          })) as Child[];
-          setChildren(list);
-          return list;
-        }
-        setChildren([]);
-        setActiveChild(null);
-        return [];
+        const list = (await listChildren()).map((c) => ({ ...childFromApi(c), parent_id: userId }));
+        setChildren(list);
+        return list;
       };
       return await withTimeout(fetchTask(), 4000, [] as Child[]);
     } catch {
