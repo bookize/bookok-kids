@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
 import { Edit2, Plus, Trash2, X } from "lucide-react-native";
-import { supabase } from "@shared/lib/supabase";
+import { apiErrorMessage } from "@shared/lib/api";
+import { childFromApi, createChild, deleteChild, GUARDIAN_CONSENT_VERSION, updateChild } from "@shared/api/children";
 import { trackEvent, mapChildAgeGroup } from "@shared/lib/analytics";
 import { useToast } from "@shared/ui/Toast";
 import ConfirmDialog from "@shared/ui/ConfirmDialog";
@@ -50,57 +51,35 @@ export default function ChildProfilesSection({ activeChild, setActiveChild }: Ch
     }
     setIsLoading(true);
     try {
+      const ageGroup = newChildType as "영아" | "유아" | "초등저학년" | "초등고학년";
       if (editingChild) {
-        const { data, error } = await supabase
-          .from("children")
-          .update({ name: newChildNickname, birthdate: newChildBirthdate, type: newChildType })
-          .eq("id", editingChild.id)
-          .select()
-          .single();
-
-        if (error) {
-          toast.error("아이 프로필 수정 실패: " + error.message);
-        } else {
-          toast.success("아이 프로필이 수정되었습니다.");
-          setNewChildNickname("");
-          setNewChildBirthdate("");
-          setIsAddingChild(false);
-          setEditingChild(null);
-          await refreshChildren();
-          if (data) {
-            const age = new Date().getFullYear() - new Date(data.birthdate).getFullYear();
-            setActiveChild({ ...data, age });
-          }
-        }
+        const data = await updateChild(editingChild.id, { name: newChildNickname.trim(), birthdate: newChildBirthdate, ageGroup });
+        toast.success("아이 프로필이 수정되었습니다.");
+        setNewChildNickname("");
+        setNewChildBirthdate("");
+        setIsAddingChild(false);
+        setEditingChild(null);
+        await refreshChildren();
+        setActiveChild(childFromApi(data));
       } else {
-        const { data, error } = await supabase
-          .from("children")
-          .insert({ name: newChildNickname, birthdate: newChildBirthdate, type: newChildType, parent_id: user.id })
-          .select()
-          .single();
-
-        if (error) {
-          toast.error("아이 프로필 추가 실패: " + error.message);
-        } else {
-          toast.success("아이 프로필이 추가되었습니다.");
-          setNewChildNickname("");
-          setNewChildBirthdate("");
-          setIsAddingChild(false);
-          await refreshChildren();
-          if (data) {
-            const age = new Date().getFullYear() - new Date(data.birthdate).getFullYear();
-            trackEvent("child_profile_create", {
-              child_age_group: mapChildAgeGroup({ age, type: newChildType }),
-              topic_count: 0,
-              source: "mypage",
-            });
-            setActiveChild({ ...data, age });
-          }
-        }
+        const data = await createChild({ name: newChildNickname.trim(), birthdate: newChildBirthdate, ageGroup, guardianConsentVersion: GUARDIAN_CONSENT_VERSION });
+        toast.success("아이 프로필이 추가되었습니다.");
+        setNewChildNickname("");
+        setNewChildBirthdate("");
+        setIsAddingChild(false);
+        await refreshChildren();
+        const child = childFromApi(data);
+        trackEvent("child_profile_create", {
+          child_age_group: mapChildAgeGroup({ age: child.age, type: newChildType }),
+          topic_count: 0,
+          source: "mypage",
+        });
+        setActiveChild(child);
       }
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : "알 수 없는 오류";
-      toast.error("오류가 발생했습니다: " + errorMessage);
+      const code = (err as { code?: string })?.code;
+      if (code === "child_limit_reached") toast.error("자녀는 10명까지 등록할 수 있어요.");
+      else toast.error((editingChild ? "아이 프로필 수정 실패: " : "아이 프로필 추가 실패: ") + apiErrorMessage(err));
     } finally {
       setIsLoading(false);
     }
@@ -110,17 +89,12 @@ export default function ChildProfilesSection({ activeChild, setActiveChild }: Ch
     setDeleteTargetId(null);
     setIsLoading(true);
     try {
-      const { error } = await supabase.from("children").delete().eq("id", childId);
-      if (error) {
-        toast.error("아이 프로필 삭제 실패: " + error.message);
-      } else {
-        toast.success("아이 프로필이 삭제되었습니다.");
-        await refreshChildren();
-        if (activeChild?.id === childId) setActiveChild(null);
-      }
+      await deleteChild(childId);
+      toast.success("아이 프로필이 삭제되었습니다.");
+      await refreshChildren();
+      if (activeChild?.id === childId) setActiveChild(null);
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : "오류";
-      toast.error("삭제 중 오류가 발생했습니다: " + errorMessage);
+      toast.error("아이 프로필 삭제 실패: " + apiErrorMessage(err));
     } finally {
       setIsLoading(false);
     }

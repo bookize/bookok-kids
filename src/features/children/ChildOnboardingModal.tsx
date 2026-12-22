@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { ArrowLeft, Calendar, ShieldCheck, Sparkles, User, X } from "lucide-react-native";
-import { supabase } from "@shared/lib/supabase";
+import { apiErrorMessage } from "@shared/lib/api";
+import { childFromApi, createChild, GUARDIAN_CONSENT_VERSION } from "@shared/api/children";
 import { storage } from "@shared/lib/storage";
 import { trackEvent, mapChildAgeGroup } from "@shared/lib/analytics";
 import { useToast } from "@shared/ui/Toast";
@@ -95,29 +96,19 @@ export default function ChildOnboardingModal({ isOpen, onClose, onSuccess }: Chi
       const { age, typeCode } = calculateAgeAndType(birthdate);
       const topicsToSave = skipTopics ? [] : selectedTopics;
 
-      const { data, error } = await supabase
-        .from("children")
-        .insert({
-          parent_id: user.id,
-          name: name.trim(),
-          birthdate,
-          gender: gender === "선택안함" ? null : gender,
-          type: typeCode,
-          preferred_topics: topicsToSave,
-        })
-        .select()
-        .single();
-
-      if (error) {
-        console.error("Child insertion error:", error);
-        toast.error("자녀 프로필 저장 실패: " + error.message);
-        return;
-      }
+      const data = await createChild({
+        name: name.trim(),
+        birthdate,
+        gender: gender === "남아" || gender === "여아" ? gender : null,
+        ageGroup: typeCode as "유아" | "초등저학년" | "초등고학년",
+        preferredTopics: topicsToSave,
+        guardianConsentVersion: GUARDIAN_CONSENT_VERSION,
+      });
 
       if (data) {
-        const newChild: Child = { ...data, age, gender: data.gender || undefined, preferred_topics: data.preferred_topics || [] };
+        const newChild: Child = childFromApi(data);
         // 활성 자녀로 저장
-        storage.setItem(ACTIVE_CHILD_KEY, String(data.id));
+        storage.setItem(ACTIVE_CHILD_KEY, newChild.id);
 
         await refreshChildren();
         trackEvent("child_profile_create", {
@@ -130,9 +121,9 @@ export default function ChildOnboardingModal({ isOpen, onClose, onSuccess }: Chi
         onClose();
       }
     } catch (err: unknown) {
-      console.error("Unexpected error saving child:", err);
-      const errMsg = err instanceof Error ? err.message : "다시 시도해주세요.";
-      toast.error("오류가 발생했습니다: " + errMsg);
+      const code = (err as { code?: string })?.code;
+      if (code === "child_limit_reached") toast.error("자녀는 10명까지 등록할 수 있어요.");
+      else toast.error("자녀 프로필 저장 실패: " + apiErrorMessage(err, "다시 시도해주세요."));
     } finally {
       setIsSubmitting(false);
     }
