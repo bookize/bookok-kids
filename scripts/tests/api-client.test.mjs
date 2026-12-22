@@ -210,3 +210,21 @@ test("fillPath 는 경로 변수를 인코딩해 채우고, 빠지면 요청 전
   assert.throws(() => api.fillPath("/api/v1/kids/posts/{post_id}", {}), /post_id/);
   assert.throws(() => api.fillPath("/api/v1/kids/posts/{post_id}", { post_id: "" }), /post_id/);
 });
+
+test("toApiError 는 Response 를 ApiError 로 바꾼다(코드·field)", async () => {
+  const err = await api.toApiError(json(400, { error: "invalid_input", field: "appleAuthorizationCode" }));
+  assert.ok(api.isApiError(err));
+  assert.equal(err.status, 400);
+  assert.equal(err.code, "invalid_input");
+  assert.equal(err.field, "appleAuthorizationCode");
+});
+
+test("toApiError 는 reauth_required(401)·account_deleted(403)를 코드 그대로 담는다", async () => {
+  const reauth = await api.toApiError(json(401, { error: "reauth_required" }));
+  assert.equal(reauth.code, "reauth_required");
+  assert.equal(reauth.status, 401);
+
+  const deleted = await api.toApiError(json(403, { error: "account_deleted" }));
+  assert.equal(deleted.code, "account_deleted");
+  assert.equal(deleted.status, 403);
+});

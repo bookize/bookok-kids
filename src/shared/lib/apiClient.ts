@@ -149,7 +149,7 @@ function parseRetryAfter(value: string | null): number | undefined {
   return Number.isFinite(seconds) && seconds >= 0 ? seconds : undefined;
 }
 
-async function toApiError(res: Response): Promise<ApiError> {
+export async function toApiError(res: Response): Promise<ApiError> {
   let body: { error?: unknown; field?: unknown; reason?: unknown } = {};
   try {
     const text = await res.text();
