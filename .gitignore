@@ -75,15 +75,9 @@ next-env.d.ts
 /supabase/.branches/
 /supabase/.env*.local
 
-# Native Builds (Capacitor / Android / iOS)
-/android/.gradle/
-/android/app/build/
-/android/build/
-/android/captures/
-/android/.cxx/
-/android/local.properties
-/ios/App/build/
-/ios/App/DerivedData/
+# Native Builds (Expo CNG - android/ios are generated, never committed)
+/android/
+/ios/
 
 # IDE & Editor files
 .idea/
