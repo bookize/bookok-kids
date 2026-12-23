@@ -81,6 +81,7 @@ export function AuthProvider({ children: providerChildren }: { children: ReactNo
   const fetchInProgress = useRef<string | null>(null);
   const isInitRef = useRef(false);
   const backgroundedAt = useRef<number | null>(null);
+  const isAccountDeletedRef = useRef(false);
 
   const openOnboardingModal = useCallback(() => setIsOnboardingModalOpen(true), []);
   const closeOnboardingModal = useCallback(() => setIsOnboardingModalOpen(false), []);
@@ -114,6 +115,7 @@ export function AuthProvider({ children: providerChildren }: { children: ReactNo
     try {
       const fetchTask = async (): Promise<Profile | null> => {
         const me = await getMe();
+        isAccountDeletedRef.current = false;
         setIsAccountDeleted(false);
         const fallback = currentUser ? getProfileFromUser(currentUser) : null;
         const profile: Profile = {
@@ -131,7 +133,10 @@ export function AuthProvider({ children: providerChildren }: { children: ReactNo
       if (profile) setUserProfile(profile);
       return profile;
     } catch (err) {
-      if (isApiError(err) && err.code === "account_deleted") setIsAccountDeleted(true);
+      if (isApiError(err) && err.code === "account_deleted") {
+        isAccountDeletedRef.current = true;
+        setIsAccountDeleted(true);
+      }
       const fallback = currentUser ? getProfileFromUser(currentUser) : null;
       if (fallback) setUserProfile(fallback);
       return fallback;
@@ -169,6 +174,7 @@ export function AuthProvider({ children: providerChildren }: { children: ReactNo
           setUserProfile(null);
           setChildren([]);
           setActiveChild(null);
+          isAccountDeletedRef.current = false;
           setIsAccountDeleted(false);
         }
       } catch {
@@ -193,6 +199,7 @@ export function AuthProvider({ children: providerChildren }: { children: ReactNo
     setUserProfile(null);
     setChildren([]);
     setActiveChild(null);
+    isAccountDeletedRef.current = false;
     setIsAccountDeleted(false);
     setLoading(false);
     setIsInitialized(true);
@@ -267,7 +274,11 @@ export function AuthProvider({ children: providerChildren }: { children: ReactNo
     try {
       await restoreMe();
       setIsAccountDeleted(false);
+      isAccountDeletedRef.current = false;
       await syncUserData(firebaseUser, true);
+      if (isAccountDeletedRef.current) {
+        setRestoreError("복구 처리가 아직 끝나지 않았어요. 잠시 후 다시 시도해 주세요.");
+      }
     } catch (err) {
       setRestoreError(apiErrorMessage(err));
     } finally {
