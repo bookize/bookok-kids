@@ -206,7 +206,7 @@ export default function LoginModal({ isOpen, onClose }: Props) {
             <View className="gap-3">
               {socialButton("google", "구글 계정으로 계속하기", <GoogleIcon />, "#FFFFFF", "#1e2939", "#E5E7EB")}
               {socialButton("kakao", "카카오 계정으로 계속하기", <KakaoIcon />, "#FEE500", "#191919")}
-              {socialButton("apple", "Apple로 계속하기", <AppleIcon />, "#000000", "#FFFFFF")}
+              {Platform.OS === "ios" && socialButton("apple", "Apple로 계속하기", <AppleIcon />, "#000000", "#FFFFFF")}
             </View>
           )}
 
