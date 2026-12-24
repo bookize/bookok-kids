@@ -143,13 +143,25 @@ export function apiErrorMessage(err: unknown, fallback = "잠시 후 다시 시�
   return fallback;
 }
 
+/** 탈퇴(DELETE /api/v1/me) 오류 안내 문구. 서버 code 문자열만 보고 고른다(상태 코드와 무관). */
+export function accountDeletionErrorMessage(err: unknown): string {
+  if (err instanceof ApiError) {
+    if (err.code === "reauth_required") return "보안을 위해 다시 로그인한 뒤 탈퇴해 주세요.";
+    if (err.code === "invalid_input" && err.field === "appleAuthorizationCode") return "Apple 인증이 만료됐어요. 다시 시도해 주세요.";
+    if (err.code === "account_deleted") return "이미 탈퇴 처리 중인 계정이에요.";
+    return apiErrorMessage(err, "탈퇴 처리에 실패했어요. 잠시 후 다시 시도해 주세요.");
+  }
+  if (err instanceof Error) return err.message;
+  return "알 수 없는 오류";
+}
+
 function parseRetryAfter(value: string | null): number | undefined {
   if (!value) return undefined;
   const seconds = Number(value);
   return Number.isFinite(seconds) && seconds >= 0 ? seconds : undefined;
 }
 
-async function toApiError(res: Response): Promise<ApiError> {
+export async function toApiError(res: Response): Promise<ApiError> {
   let body: { error?: unknown; field?: unknown; reason?: unknown } = {};
   try {
     const text = await res.text();

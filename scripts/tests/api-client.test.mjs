@@ -210,3 +210,36 @@ test("fillPath 는 경로 변수를 인코딩해 채우고, 빠지면 요청 전
   assert.throws(() => api.fillPath("/api/v1/kids/posts/{post_id}", {}), /post_id/);
   assert.throws(() => api.fillPath("/api/v1/kids/posts/{post_id}", { post_id: "" }), /post_id/);
 });
+
+test("toApiError 는 Response 를 ApiError 로 바꾼다(코드·field)", async () => {
+  const err = await api.toApiError(json(400, { error: "invalid_input", field: "appleAuthorizationCode" }));
+  assert.ok(api.isApiError(err));
+  assert.equal(err.status, 400);
+  assert.equal(err.code, "invalid_input");
+  assert.equal(err.field, "appleAuthorizationCode");
+});
+
+test("toApiError 는 reauth_required(401)·account_deleted(403)를 코드 그대로 담는다", async () => {
+  const reauth = await api.toApiError(json(401, { error: "reauth_required" }));
+  assert.equal(reauth.code, "reauth_required");
+  assert.equal(reauth.status, 401);
+
+  const deleted = await api.toApiError(json(403, { error: "account_deleted" }));
+  assert.equal(deleted.code, "account_deleted");
+  assert.equal(deleted.status, 403);
+});
+
+test("accountDeletionErrorMessage 는 서버 code 문자열만 보고 문구를 고른다(상태 코드 무관)", () => {
+  assert.equal(api.accountDeletionErrorMessage(new api.ApiError(401, "reauth_required")), "보안을 위해 다시 로그인한 뒤 탈퇴해 주세요.");
+  // 스펙 메모는 403 이라고 했지만 실제 서버는 401 이다 — 상태 코드와 무관하게 같은 문구여야 한다
+  assert.equal(api.accountDeletionErrorMessage(new api.ApiError(403, "reauth_required")), "보안을 위해 다시 로그인한 뒤 탈퇴해 주세요.");
+  assert.equal(
+    api.accountDeletionErrorMessage(new api.ApiError(400, "invalid_input", { field: "appleAuthorizationCode" })),
+    "Apple 인증이 만료됐어요. 다시 시도해 주세요.",
+  );
+  assert.equal(api.accountDeletionErrorMessage(new api.ApiError(400, "invalid_input", { field: "app" })), "탈퇴 처리에 실패했어요. 잠시 후 다시 시도해 주세요.");
+  assert.equal(api.accountDeletionErrorMessage(new api.ApiError(403, "account_deleted")), "이미 탈퇴 처리 중인 계정이에요.");
+  assert.equal(api.accountDeletionErrorMessage(new api.ApiError(500, "http_500")), "탈퇴 처리에 실패했어요. 잠시 후 다시 시도해 주세요.");
+  assert.equal(api.accountDeletionErrorMessage(new Error("Network request failed")), "Network request failed");
+  assert.equal(api.accountDeletionErrorMessage("weird"), "알 수 없는 오류");
+});

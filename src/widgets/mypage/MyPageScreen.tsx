@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import { BarChart2, BookOpen, Bookmark, Check, ChevronRight, Edit2, User, X } from "lucide-react-native";
-import { ApiError, apiErrorMessage, authFetch } from "@shared/lib/api";
+import { accountDeletionErrorMessage, ApiError, apiErrorMessage, authFetch, toApiError } from "@shared/lib/api";
 import { hasAppleProvider, isRecentFirebaseAuth } from "@shared/lib/firebase";
 import { updateMe } from "@shared/api/me";
 import { getReadBookSummary, listReadBooks } from "@shared/api/children";
@@ -229,8 +229,7 @@ export default function MyPageScreen() {
       });
 
       if (!res.ok) {
-        const errData = (await res.json().catch(() => ({}))) as { message?: string; detail?: string };
-        throw new Error(errData.message || errData.detail || `탈퇴 처리에 실패했어요. (${res.status})`);
+        throw await toApiError(res);
       }
 
       leavingRef.current = true;
@@ -242,8 +241,7 @@ export default function MyPageScreen() {
         goHome();
       }, 2000);
     } catch (e: unknown) {
-      const message = e instanceof Error ? e.message : "알 수 없는 오류";
-      toast.error("계정 삭제 중 오류: " + message);
+      toast.error("계정 삭제 중 오류: " + accountDeletionErrorMessage(e));
       setIsDeletingAccount(false);
       setShowDeleteModal(false);
     }

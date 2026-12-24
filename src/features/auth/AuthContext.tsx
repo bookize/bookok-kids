@@ -9,9 +9,11 @@ import {
   type FirebaseUser,
 } from "@shared/lib/firebase";
 import { storage } from "@shared/lib/storage";
+import { isApiError, apiErrorMessage } from "@shared/lib/api";
 import type { Child, Profile } from "@shared/types";
 import { childFromApi, listChildren } from "@shared/api/children";
-import { getMe } from "@shared/api/me";
+import { getMe, restoreMe } from "@shared/api/me";
+import ConfirmDialog from "@shared/ui/ConfirmDialog";
 import { signOutNativeProviders } from "./oauth";
 
 /**
@@ -72,10 +74,14 @@ export function AuthProvider({ children: providerChildren }: { children: ReactNo
   const [loading, setLoading] = useState(true);
   const [isInitialized, setIsInitialized] = useState(false);
   const [isOnboardingModalOpen, setIsOnboardingModalOpen] = useState(false);
+  const [isAccountDeleted, setIsAccountDeleted] = useState(false);
+  const [isRestoring, setIsRestoring] = useState(false);
+  const [restoreError, setRestoreError] = useState<string | null>(null);
 
   const fetchInProgress = useRef<string | null>(null);
   const isInitRef = useRef(false);
   const backgroundedAt = useRef<number | null>(null);
+  const isAccountDeletedRef = useRef(false);
 
   const openOnboardingModal = useCallback(() => setIsOnboardingModalOpen(true), []);
   const closeOnboardingModal = useCallback(() => setIsOnboardingModalOpen(false), []);
@@ -109,6 +115,8 @@ export function AuthProvider({ children: providerChildren }: { children: ReactNo
     try {
       const fetchTask = async (): Promise<Profile | null> => {
         const me = await getMe();
+        isAccountDeletedRef.current = false;
+        setIsAccountDeleted(false);
         const fallback = currentUser ? getProfileFromUser(currentUser) : null;
         const profile: Profile = {
           id: me.id,
@@ -124,7 +132,11 @@ export function AuthProvider({ children: providerChildren }: { children: ReactNo
       const profile = await withTimeout(fetchTask(), 4000, currentUser ? getProfileFromUser(currentUser) : null);
       if (profile) setUserProfile(profile);
       return profile;
-    } catch {
+    } catch (err) {
+      if (isApiError(err) && err.code === "account_deleted") {
+        isAccountDeletedRef.current = true;
+        setIsAccountDeleted(true);
+      }
       const fallback = currentUser ? getProfileFromUser(currentUser) : null;
       if (fallback) setUserProfile(fallback);
       return fallback;
@@ -162,6 +174,8 @@ export function AuthProvider({ children: providerChildren }: { children: ReactNo
           setUserProfile(null);
           setChildren([]);
           setActiveChild(null);
+          isAccountDeletedRef.current = false;
+          setIsAccountDeleted(false);
         }
       } catch {
         if (fbUser) {
@@ -185,6 +199,8 @@ export function AuthProvider({ children: providerChildren }: { children: ReactNo
     setUserProfile(null);
     setChildren([]);
     setActiveChild(null);
+    isAccountDeletedRef.current = false;
+    setIsAccountDeleted(false);
     setLoading(false);
     setIsInitialized(true);
     storage.removeItem(ACTIVE_CHILD_KEY);
@@ -252,6 +268,24 @@ export function AuthProvider({ children: providerChildren }: { children: ReactNo
     [syncUserData],
   );
 
+  const restoreAccount = useCallback(async () => {
+    setIsRestoring(true);
+    setRestoreError(null);
+    try {
+      await restoreMe();
+      setIsAccountDeleted(false);
+      isAccountDeletedRef.current = false;
+      await syncUserData(firebaseUser, true);
+      if (isAccountDeletedRef.current) {
+        setRestoreError("복구 처리가 아직 끝나지 않았어요. 잠시 후 다시 시도해 주세요.");
+      }
+    } catch (err) {
+      setRestoreError(apiErrorMessage(err));
+    } finally {
+      setIsRestoring(false);
+    }
+  }, [firebaseUser, syncUserData]);
+
   return (
     <AuthContext.Provider
       value={{
@@ -275,6 +309,16 @@ export function AuthProvider({ children: providerChildren }: { children: ReactNo
       }}
     >
       {providerChildren}
+      <ConfirmDialog
+        open={isAccountDeleted}
+        title="탈퇴 처리 중인 계정이에요"
+        description={restoreError ?? "복구하면 그대로 이어서 쓸 수 있어요."}
+        confirmLabel="복구하기"
+        cancelLabel="로그아웃"
+        busy={isRestoring}
+        onConfirm={restoreAccount}
+        onCancel={signOut}
+      />
     </AuthContext.Provider>
   );
 }
