@@ -50,7 +50,7 @@ export default function HeroSection() {
         <View className="bg-white p-6 rounded-[32px]" style={{ shadowColor: "#000", shadowOpacity: 0.2, shadowRadius: 30, elevation: 10 }}>
           <View className="rounded-3xl overflow-hidden items-center justify-center" style={{ aspectRatio: 4 / 3 }}>
             <LinearGradient colors={["#DCFCE7", "#EFF6FF"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} />
-            <Image source={require("../../../assets/images/hero_child_reading_3d.png")} accessibilityLabel="아이 독서 3D 일러스트" contentFit="cover" style={{ width: "100%", height: "100%" }} />
+            <Image source={require("../../../assets/images/hero_child_reading_3d.jpg")} accessibilityLabel="아이 독서 3D 일러스트" contentFit="cover" style={{ width: "100%", height: "100%" }} />
 
             {/* 떠 있는 카드 */}
             <View className="absolute bottom-6 left-6 right-6 bg-white/80 p-4 rounded-xl">
