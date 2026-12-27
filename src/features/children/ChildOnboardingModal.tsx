@@ -145,7 +145,7 @@ export default function ChildOnboardingModal({ isOpen, onClose, onSuccess }: Chi
             {step === "prompt" ? (
               <View className="items-center py-2">
                 <Image
-                  source={require("../../../assets/images/hero_child_reading_3d.png")}
+                  source={require("../../../assets/images/hero_child_reading_3d.jpg")}
                   accessibilityLabel="아이 독서 일러스트"
                   style={{ width: 128, height: 112, marginBottom: 16 }}
                   resizeMode="contain"
