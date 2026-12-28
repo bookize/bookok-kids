@@ -1,7 +1,7 @@
 /**
  * 로그인 수단별 처리 (Firebase Auth 기반).
  * - 구글: @react-native-google-signin/google-signin → GoogleAuthProvider.credential(idToken)
- * - 애플: expo-apple-authentication (nonce SHA-256) → OAuthProvider("apple.com").credential
+ * - 애플: iOS 는 expo-apple-authentication, Android 는 웹 인증(appleWeb.ts) (nonce SHA-256) → OAuthProvider("apple.com").credential
  * - 카카오: @react-native-kakao/user (idToken) → OAuthProvider("oidc.kakao").credential
  * - 이메일: signInWithEmailAndPassword (아이디만 입력하면 `<아이디>@bookok.app`)
  * - 탈퇴용 재인증: 최근 5분 내 auth_time 갱신 + Apple 회원은 1회용 authorizationCode 반환
@@ -11,6 +11,7 @@
 import { Platform } from "react-native";
 import Constants from "expo-constants";
 import * as Crypto from "expo-crypto";
+import * as WebBrowser from "expo-web-browser";
 import {
   EmailAuthProvider,
   GoogleAuthProvider,
@@ -20,6 +21,7 @@ import {
   signInWithEmailAndPassword,
 } from "@react-native-firebase/auth";
 import { firebaseAuth, getFirebaseProviderIds, type FirebaseUser } from "@shared/lib/firebase";
+import { APPLE_CALLBACK_URL, buildAppleAuthorizeUrl, parseAppleCallback } from "./appleWeb";
 
 /** bookok-491905 (899136641561) Google OAuth 클라이언트 ID */
 const GOOGLE_WEB_CLIENT_ID = "899136641561-711bpi1n7fa5db8gjml1k80eb2lcb1h3.apps.googleusercontent.com";
@@ -95,13 +97,17 @@ async function getAppleCredential(): Promise<{
   rawNonce: string;
   authorizationCode?: string;
 } | null> {
-  if (Platform.OS !== "ios") {
-    throw new Error("Android의 Apple 로그인은 Firebase 웹 인증 연동 준비 중이에요.");
-  }
   if (isExpoGo) throw new Error("Apple 로그인은 개발 빌드에서만 테스트할 수 있어요.");
-  const AppleAuthentication = await import("expo-apple-authentication");
   const rawNonce = Crypto.randomUUID().replace(/-/g, "") + Crypto.randomUUID().replace(/-/g, "");
   const hashedNonce = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, rawNonce);
+  if (Platform.OS === "android") {
+    const state = Crypto.randomUUID();
+    const result = await WebBrowser.openAuthSessionAsync(buildAppleAuthorizeUrl({ state, hashedNonce }), APPLE_CALLBACK_URL);
+    // 브라우저를 닫으면 취소로 본다
+    const apple = result.type === "success" ? parseAppleCallback(result.url, state) : null;
+    return apple && { ...apple, rawNonce };
+  }
+  const AppleAuthentication = await import("expo-apple-authentication");
   try {
     const credential = await AppleAuthentication.signInAsync({
       requestedScopes: [

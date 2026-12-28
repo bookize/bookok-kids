@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Platform, Pressable, Text, TextInput, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import { BarChart2, BookOpen, Bookmark, Check, ChevronRight, Edit2, User, X } from "lucide-react-native";
 import { accountDeletionErrorMessage, ApiError, apiErrorMessage, authFetch, toApiError } from "@shared/lib/api";
@@ -14,6 +14,7 @@ import Screen from "@shared/ui/Screen";
 import Skeleton from "@shared/ui/Skeleton";
 import { useToast } from "@shared/ui/Toast";
 import { useAuth } from "@features/auth/AuthContext";
+import { appleWithdrawalBody } from "@features/auth/appleWeb";
 import { reauthenticateForWithdrawal } from "@features/auth/oauth";
 import { useLoginModal } from "@features/auth/LoginModalContext";
 import AppHeader from "@widgets/layout/AppHeader";
@@ -199,7 +200,7 @@ export default function MyPageScreen() {
     setIsDeletingAccount(true);
     toast.info("계정 삭제를 준비 중...");
     try {
-      let body: { app?: "kids"; appleAuthorizationCode?: string } | undefined;
+      let body: ReturnType<typeof appleWithdrawalBody> | undefined;
 
       if (hasAppleProvider()) {
         const reauth = await reauthenticateForWithdrawal();
@@ -207,9 +208,7 @@ export default function MyPageScreen() {
           setIsDeletingAccount(false);
           return;
         }
-        if (reauth.appleAuthorizationCode) {
-          body = { app: "kids", appleAuthorizationCode: reauth.appleAuthorizationCode };
-        }
+        body = appleWithdrawalBody(Platform.OS, reauth.appleAuthorizationCode);
       } else {
         const recent = await isRecentFirebaseAuth(300);
         if (!recent) {
