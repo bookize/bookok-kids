@@ -8,7 +8,7 @@
 
 **Tech Stack:** Expo SDK 58, expo-web-browser, expo-crypto, node:test. 새 의존성 없음
 
-**Spec:** bookok-api `docs/superpowers/specs/2026-12-28-android-apple-login-design.md`(브랜치 `feat/apple-android-callback`)
+**Spec:** `docs/superpowers/specs/2026-12-28-android-apple-login-design.md`(API 작업은 bookok-api 브랜치 `feat/apple-android-callback`)
 
 ## Global Constraints
 
@@ -60,7 +60,7 @@ Expected: FAIL (파일 없음)
 - [ ] **Step 3: 구현한다**
 
 - `getAppleCredential()`의 nonce 생성을 앞으로 옮겨 두 플랫폼이 같이 쓴다. Android는 `WebBrowser.openAuthSessionAsync(주소, APPLE_CALLBACK_URL)`을 부르고, `success`가 아니면 `null`이다.
-- `+native-intent.ts`의 `redirectSystemPath({ path })`는 `isAppleCallback(path)`이면 `initial`일 때 `"/"`, 아니면 `null`을 돌려주고, 그 밖의 경로는 그대로 돌려준다. 설치된 expo-router가 `null`을 "이동 안 함"으로 처리하는지 먼저 소스로 확인한다.
+- `+native-intent.ts`의 `redirectSystemPath({ path })`는 `isAppleCallback(path)`이면 `initial`일 때 `"/"`, 아니면 `null`을 돌려주고, 그 밖의 경로는 그대로 돌려준다. 설치된 expo-router는 `initial`이 아닐 때 `null`이면 이동하지 않는다(`build/link/linking.js` 확인).
 
 - [ ] **Step 4: 통과를 확인하고 커밋한다**
 
