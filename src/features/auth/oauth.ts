@@ -102,7 +102,10 @@ async function getAppleCredential(): Promise<{
   const hashedNonce = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, rawNonce);
   if (Platform.OS === "android") {
     const state = Crypto.randomUUID();
-    const result = await WebBrowser.openAuthSessionAsync(buildAppleAuthorizeUrl({ state, hashedNonce }), APPLE_CALLBACK_URL);
+    const result = await WebBrowser.openAuthSessionAsync(buildAppleAuthorizeUrl({ state, hashedNonce }), APPLE_CALLBACK_URL, {
+      // 기본값(별도 작업)이면 앱으로 돌아와도 탭이 남아, 다음 로그인·탈퇴 때 지난 Apple 화면이 다시 열릴 수 있다
+      createTask: false,
+    });
     // 브라우저를 닫으면 취소로 본다
     const apple = result.type === "success" ? parseAppleCallback(result.url, state) : null;
     return apple && { ...apple, rawNonce };
