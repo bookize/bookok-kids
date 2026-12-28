@@ -10,14 +10,14 @@
     "userInterfaceStyle": "light",
     "ios": {
       "bundleIdentifier": "com.bookok.kr",
-      "buildNumber": "49",
+      "buildNumber": "50",
       "supportsTablet": false,
       "usesAppleSignIn": true,
       "googleServicesFile": "./GoogleService-Info.plist"
     },
     "android": {
       "package": "com.bookok.kr",
-      "versionCode": 49,
+      "versionCode": 50,
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
