@@ -27,7 +27,7 @@ export default function DeleteAccountModal({ isOpen, isDeleting, onConfirm, onCl
               </View>
               <Text className="text-xl font-black text-gray-900">정말 탈퇴하시겠어요?</Text>
               <Text className="mt-2 text-center text-sm leading-relaxed text-gray-500">
-                탈퇴 시 모든 데이터가 <Text className="font-bold text-red-600">영구 삭제</Text>되며{"\n"}복구할 수 없습니다.
+                7일 안에 다시 로그인하면 복구할 수 있습니다.{"\n"}이후에는 모든 데이터가 <Text className="font-bold text-red-600">영구 삭제</Text>됩니다.
               </Text>
             </View>
             {/* 삭제되는 데이터 */}
