@@ -100,16 +100,7 @@ flowchart TD
 
 ### 3-5. AI 북 컨시어지 (`/recommend`) 이벤트
 
-| 이벤트명 | 발화 시점 | 구현 위치 | 주요 파라미터 | GA4 주요 이벤트 |
-| :--- | :--- | :--- | :--- | :---: |
-| `concierge_submit` | `/recommend` 폼 제출 시 | `src/widgets/concierge/RecommendOnboardingWidget.tsx` | `age_group`, `page_range`, `category_count`, `is_edit` | 권장 |
-| `concierge_result_view` | `/recommend/result` 결과 상태 노출 시 | `src/widgets/concierge/RecommendResultWidget.tsx` | `status` (`ready`\|`degraded`\|`empty`\|`crisis`\|`error`), `book_count`, `is_shared_view`, `error_code` | - |
-| `concierge_toc_toggle` | 추천 도서 목차 미리보기 펼침 시 | `src/features/results/BookRecommendationCard.tsx` | `book_id` | - |
-| `concierge_library_map_open` | 주변 도서관·서점 지도 모달 오픈 시 | `src/widgets/concierge/RecommendResultWidget.tsx` | `book_id` | - |
-| `concierge_outbound_click` | 컨시어지 카드/모달 외부 이동(YES24/도서관/지도) | `src/widgets/concierge/RecommendResultWidget.tsx` | `target`, `book_id`, `source` (`card`\|`map_modal`) | 권장 |
-| `concierge_feedback` | 도서 추천 피드백/아쉬운 점 선택 시 | `src/features/engagement/FeedbackButtons.tsx` | `book_id`, `feedback`, `reason_chip` | - |
-| `concierge_relax_apply` | 조건 완화 제안 버튼 클릭 시 | `src/widgets/concierge/RecommendResultWidget.tsx` | `source` (`result_bar`) | - |
-| `concierge_share` | 컨시어지 결과 링크 복사/네이티브 공유 시 | `src/features/results/ShareResultSheet.tsx` | `method` (`copy`\|`native_share`), `book_count`, `expose_concern` | - |
+2026-12-12에 컨시어지 화면과 이벤트(`concierge_*`)는 `bookok-web` 저장소로 이관했다. 이 앱에서는 더 이상 발생하지 않는다.
 
 ---
 

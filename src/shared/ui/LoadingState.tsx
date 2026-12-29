@@ -1,33 +1,28 @@
 import { useEffect, useState } from "react";
-import { Sparkles, Loader2 } from "lucide-react";
+import { ActivityIndicator, Text, View } from "react-native";
+import { Sparkles } from "lucide-react-native";
 
-interface LoadingStateProps {
-    messages?: string[];
+interface Props {
+  messages?: string[];
 }
 
-export default function LoadingState({ messages = ["AI가 분석 중입니다...", "잠시만 기다려주세요..."] }: LoadingStateProps) {
-    const [currentMessageIndex, setCurrentMessageIndex] = useState(0);
-
-    useEffect(() => {
-        const interval = setInterval(() => {
-            setCurrentMessageIndex((prev) => (prev + 1) % messages.length);
-        }, 2000);
-        return () => clearInterval(interval);
-    }, [messages]);
-
-    return (
-        <div className="flex flex-col items-center justify-center p-8 text-center animate-in fade-in">
-            <div className="relative mb-6">
-                <div className="absolute inset-0 bg-green-200 rounded-full blur-xl opacity-50 animate-pulse" />
-                <div className="relative w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-sm">
-                    <Loader2 className="animate-spin text-green-600" size={32} />
-                    <Sparkles className="absolute -top-1 -right-1 text-yellow-400 animate-bounce" size={16} fill="currentColor" />
-                </div>
-            </div>
-            <h3 className="text-lg font-bold text-gray-900 mb-2 transition-all duration-500 min-h-7">
-                {messages[currentMessageIndex]}
-            </h3>
-            <p className="text-sm text-gray-400">최대 30초 정도 소요될 수 있습니다</p>
-        </div>
-    );
+/** AI 분석 등 오래 걸리는 작업의 대기 화면. 안내 문구를 2초마다 바꾼다. */
+export default function LoadingState({ messages = ["AI가 분석 중입니다...", "잠시만 기다려주세요..."] }: Props) {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setI((p) => (p + 1) % messages.length), 2000);
+    return () => clearInterval(t);
+  }, [messages]);
+  return (
+    <View className="items-center justify-center p-8" accessibilityLiveRegion="polite">
+      <View className="mb-6 h-16 w-16 items-center justify-center rounded-full bg-white" style={{ shadowColor: "#16A34A", shadowOpacity: 0.25, shadowRadius: 16, elevation: 4 }}>
+        <ActivityIndicator size="large" color="#16A34A" />
+        <View className="absolute -right-1 -top-1">
+          <Sparkles size={16} color="#FACC15" fill="#FACC15" />
+        </View>
+      </View>
+      <Text className="mb-2 min-h-7 text-center text-lg font-bold text-gray-900">{messages[i]}</Text>
+      <Text className="text-sm text-gray-400">최대 30초 정도 소요될 수 있습니다</Text>
+    </View>
+  );
 }

@@ -1,0 +1,33 @@
+{
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "local"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_API_BASE_URL": "https://api.bookok.kr",
+        "EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY": "1495f88302a5fbf70f36c44ecf7519ed"
+      }
+    },
+    "preview": {
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_API_BASE_URL": "https://api.bookok.kr",
+        "EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY": "1495f88302a5fbf70f36c44ecf7519ed"
+      }
+    },
+    "production": {
+      "autoIncrement": false,
+      "env": {
+        "EXPO_PUBLIC_API_BASE_URL": "https://api.bookok.kr",
+        "EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY": "1495f88302a5fbf70f36c44ecf7519ed"
+      }
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}

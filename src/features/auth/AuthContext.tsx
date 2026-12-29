@@ -1,661 +1,330 @@
-"use client";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { AppState } from "react-native";
+import { onAuthStateChanged, signOut as fbSignOut } from "@react-native-firebase/auth";
+import {
+  firebaseAuth,
+  getFirebaseIdToken,
+  toAuthUser,
+  type AuthUser,
+  type FirebaseUser,
+} from "@shared/lib/firebase";
+import { storage } from "@shared/lib/storage";
+import { isApiError, apiErrorMessage } from "@shared/lib/api";
+import type { Child, Profile } from "@shared/types";
+import { childFromApi, listChildren } from "@shared/api/children";
+import { getMe, restoreMe } from "@shared/api/me";
+import ConfirmDialog from "@shared/ui/ConfirmDialog";
+import { signOutNativeProviders } from "./oauth";
 
-import { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
-import { useRouter } from "next/navigation";
-import { supabase } from "@shared/lib/supabase";
-import { Session, User } from "@supabase/supabase-js";
-import { Child, Profile } from "@shared/types";
-import { calculateExactAge } from "@shared/lib/age-utils";
-import { App } from "@capacitor/app";
-import { Browser } from "@capacitor/browser";
-import { Capacitor, PluginListenerHandle } from "@capacitor/core";
-
+/**
+ * 로그인·회원·자녀 상태 (Firebase Auth 기반).
+ * - 인증·토큰·로그아웃은 Firebase Auth로 동작한다.
+ * - `getIdToken()`을 통해 서버 API 호출용 `Authorization: Bearer <Firebase ID 토큰>`을 제공한다.
+ * - 회원 정보는 bookok-api `GET /api/v1/me`, 자녀는 `GET /api/v1/kids/children`에서 읽는다.
+ *   서버가 응답하지 않으면(점검·네트워크) Firebase 계정 정보로 기본 프로필을 만들어 앱이 멈추지 않게 한다.
+ */
 interface AuthContextType {
-    user: User | null;
-    session: Session | null;
-    userProfile: Profile | null;
-    children: Child[];
-    activeChild: Child | null;
-    setActiveChild: (child: Child | null) => void;
-    selectChild: (target: string | Child | null) => void;
-    loading: boolean;
-    isInitialized: boolean;
-    isOnboardingModalOpen: boolean;
-    openOnboardingModal: () => void;
-    closeOnboardingModal: () => void;
-    signOut: () => Promise<void>;
-    refreshProfile: () => Promise<void>;
-    refreshChildren: () => Promise<void>;
-    syncUser: (session: Session | null) => Promise<void>;
+  user: AuthUser | null;
+  firebaseUser: FirebaseUser | null;
+  userProfile: Profile | null;
+  children: Child[];
+  activeChild: Child | null;
+  setActiveChild: (child: Child | null) => void;
+  selectChild: (target: string | Child | null) => void;
+  loading: boolean;
+  isInitialized: boolean;
+  isOnboardingModalOpen: boolean;
+  openOnboardingModal: () => void;
+  closeOnboardingModal: () => void;
+  getIdToken: (forceRefresh?: boolean) => Promise<string | null>;
+  signOut: () => Promise<void>;
+  refreshProfile: () => Promise<void>;
+  refreshChildren: () => Promise<void>;
+  syncUser: (fbUser: FirebaseUser | null) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-export function AuthProvider({ children: providerChildren }: { children: React.ReactNode }) {
-    const router = useRouter();
-    const [user, setUser] = useState<User | null>(null);
-    const [session, setSession] = useState<Session | null>(null);
-    const [userProfile, setUserProfile] = useState<Profile | null>(null);
-    const [children, setChildren] = useState<Child[]>([]);
-    const [activeChild, setActiveChild] = useState<Child | null>(null);
-    const [loading, setLoading] = useState(true);
-    const [isInitialized, setIsInitialized] = useState(false);
-    const [isOnboardingModalOpen, setIsOnboardingModalOpen] = useState(false);
+const ACTIVE_CHILD_KEY = "active_child_id";
+const INACTIVITY_TIMEOUT = 2 * 60 * 60 * 1000;
 
-    const openOnboardingModal = useCallback(() => setIsOnboardingModalOpen(true), []);
-    const closeOnboardingModal = useCallback(() => setIsOnboardingModalOpen(false), []);
+function getProfileFromUser(u: AuthUser): Profile {
+  const m = u.user_metadata || {};
+  const nickname = m.name || m.nickname || m.full_name || u.email?.split("@")[0] || "User";
+  return {
+    id: u.id,
+    nickname,
+    role: "user",
+    is_admin: false,
+    phone: m.phone || "",
+    created_at: u.created_at || new Date().toISOString(),
+  };
+}
 
-    const selectChild = useCallback((target: string | Child | null) => {
-        if (!target) {
-            setActiveChild(null);
-            if (typeof window !== 'undefined') localStorage.removeItem('bookok_active_child_id');
-            return;
-        }
-        const targetChild = typeof target === 'string'
-            ? (children.find(c => String(c.id) === String(target)) || null)
-            : target;
-        setActiveChild(targetChild);
-        if (typeof window !== 'undefined' && targetChild) {
-            localStorage.setItem('bookok_active_child_id', String(targetChild.id));
-        }
-    }, [children]);
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number, fallbackValue: T): Promise<T> {
+  return Promise.race([promise, new Promise<T>((resolve) => setTimeout(() => resolve(fallbackValue), timeoutMs))]);
+}
 
-    useEffect(() => {
-        if (children.length === 0) {
-            setActiveChild(null);
-            return;
-        }
-        const savedChildId = typeof window !== 'undefined' ? localStorage.getItem('bookok_active_child_id') : null;
-        const found = savedChildId ? children.find(c => String(c.id) === savedChildId) : null;
-        const current = found || children[0];
-        setActiveChild(current);
-        if (typeof window !== 'undefined' && current) {
-            localStorage.setItem('bookok_active_child_id', String(current.id));
-        }
-    }, [children]);
-    
-    // To prevent redundant fetches and race conditions
-    const fetchInProgress = useRef<string | null>(null);
-    const inactivityTimer = useRef<NodeJS.Timeout | null>(null);
-    const isInitRef = useRef(false);
-    const INACTIVITY_TIMEOUT = 2 * 60 * 60 * 1000; // 2 hours in milliseconds
+export function AuthProvider({ children: providerChildren }: { children: ReactNode }) {
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
+  const [userProfile, setUserProfile] = useState<Profile | null>(null);
+  const [children, setChildren] = useState<Child[]>([]);
+  const [activeChild, setActiveChild] = useState<Child | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [isInitialized, setIsInitialized] = useState(false);
+  const [isOnboardingModalOpen, setIsOnboardingModalOpen] = useState(false);
+  const [isAccountDeleted, setIsAccountDeleted] = useState(false);
+  const [isRestoring, setIsRestoring] = useState(false);
+  const [restoreError, setRestoreError] = useState<string | null>(null);
 
-    const getProfileFromMetadata = (user: User): Profile => {
-        const metadata = user.user_metadata || {};
-        const nickname = metadata.name || metadata.nickname || metadata.full_name || user.email?.split('@')[0] || "User";
-        return {
-            id: user.id,
-            nickname: nickname,
-            role: 'user',
-            is_admin: false,
-            phone: metadata.phone || '',
-            created_at: user.created_at || new Date().toISOString()
+  const fetchInProgress = useRef<string | null>(null);
+  const isInitRef = useRef(false);
+  const backgroundedAt = useRef<number | null>(null);
+  const isAccountDeletedRef = useRef(false);
+
+  const openOnboardingModal = useCallback(() => setIsOnboardingModalOpen(true), []);
+  const closeOnboardingModal = useCallback(() => setIsOnboardingModalOpen(false), []);
+
+  const selectChild = useCallback(
+    (target: string | Child | null) => {
+      if (!target) {
+        setActiveChild(null);
+        storage.removeItem(ACTIVE_CHILD_KEY);
+        return;
+      }
+      const targetChild = typeof target === "string" ? children.find((c) => String(c.id) === String(target)) || null : target;
+      setActiveChild(targetChild);
+      if (targetChild) storage.setItem(ACTIVE_CHILD_KEY, String(targetChild.id));
+    },
+    [children],
+  );
+
+  useEffect(() => {
+    if (children.length === 0) {
+      setActiveChild(null);
+      return;
+    }
+    const saved = storage.getItemSync(ACTIVE_CHILD_KEY);
+    const current = (saved ? children.find((c) => String(c.id) === saved) : null) || children[0];
+    setActiveChild(current);
+    if (current) storage.setItem(ACTIVE_CHILD_KEY, String(current.id));
+  }, [children]);
+
+  const fetchUserProfile = useCallback(async (_userId: string, currentUser?: AuthUser) => {
+    try {
+      const fetchTask = async (): Promise<Profile | null> => {
+        const me = await getMe();
+        isAccountDeletedRef.current = false;
+        setIsAccountDeleted(false);
+        const fallback = currentUser ? getProfileFromUser(currentUser) : null;
+        const profile: Profile = {
+          id: me.id,
+          nickname: me.nickname || fallback?.nickname || "User",
+          role: "user",
+          is_admin: false,
+          email: currentUser?.email ?? undefined,
+          created_at: me.createdAt,
         };
-    };
+        setUserProfile(profile);
+        return profile;
+      };
+      const profile = await withTimeout(fetchTask(), 4000, currentUser ? getProfileFromUser(currentUser) : null);
+      if (profile) setUserProfile(profile);
+      return profile;
+    } catch (err) {
+      if (isApiError(err) && err.code === "account_deleted") {
+        isAccountDeletedRef.current = true;
+        setIsAccountDeleted(true);
+      }
+      const fallback = currentUser ? getProfileFromUser(currentUser) : null;
+      if (fallback) setUserProfile(fallback);
+      return fallback;
+    }
+  }, []);
 
-    const withTimeout = <T,>(promise: Promise<T>, timeoutMs: number, fallbackValue: T): Promise<T> => {
-        return Promise.race([
-            promise,
-            new Promise<T>((resolve) => setTimeout(() => resolve(fallbackValue), timeoutMs))
-        ]);
-    };
+  const fetchChildrenData = useCallback(async (userId: string) => {
+    try {
+      const fetchTask = async (): Promise<Child[]> => {
+        const list = (await listChildren()).map((c) => ({ ...childFromApi(c), parent_id: userId }));
+        setChildren(list);
+        return list;
+      };
+      return await withTimeout(fetchTask(), 4000, [] as Child[]);
+    } catch {
+      setChildren([]);
+      setActiveChild(null);
+      return [];
+    }
+  }, []);
 
-    const fetchUserProfile = useCallback(async (userId: string, currentUser?: User) => {
-        try {
-            const fetchTask = async (): Promise<Profile | null> => {
-                let data: Profile | null = null;
-                let retries = 0;
-                const maxRetries = 2;
-
-                while (retries < maxRetries) {
-                    const { data: profile } = await supabase
-                        .from('profiles')
-                        .select('*')
-                        .eq('id', userId)
-                        .maybeSingle();
-                    
-                    if (profile) {
-                        data = profile;
-                        break;
-                    }
-                    
-                    retries++;
-                    if (retries < maxRetries) {
-                        await new Promise(resolve => setTimeout(resolve, 800 * retries));
-                    }
-                }
-
-                if (data) {
-                    setUserProfile(data);
-                    return data;
-                } else if (currentUser) {
-                    const fallback = getProfileFromMetadata(currentUser);
-                    setUserProfile(p => p || fallback);
-
-                    const metadata = currentUser.user_metadata || {};
-                    const nickname = metadata.name || metadata.nickname || metadata.full_name || currentUser.email?.split('@')[0] || "User";
-                    
-                    const newProfile: Profile = {
-                        id: userId,
-                        nickname: nickname,
-                        role: 'user',
-                        is_admin: false,
-                        phone: metadata.phone || '',
-                        created_at: currentUser.created_at || new Date().toISOString()
-                    };
-
-                    console.log("Upserting missing profile for user:", userId);
-                    const { data: upsertedData } = await supabase
-                        .from('profiles')
-                        .upsert([newProfile], { onConflict: 'id' })
-                        .select()
-                        .maybeSingle();
-
-                    return (upsertedData as Profile) || newProfile;
-                }
-                return null;
-            };
-
-            // Hard 4-second timeout to prevent any deadlock or hang
-            const fallbackProfile = currentUser ? getProfileFromMetadata(currentUser) : null;
-            const profile = await withTimeout(fetchTask(), 4000, fallbackProfile);
-            if (profile) setUserProfile(profile);
-            return profile;
-        } catch (error) {
-            console.error("Error fetching user profile:", error);
-            const fallback = currentUser ? getProfileFromMetadata(currentUser) : null;
-            if (fallback) setUserProfile(fallback);
-            return fallback;
+  const syncUserData = useCallback(
+    async (fbUser: FirebaseUser | null, force = false) => {
+      const userId = fbUser?.uid;
+      if (!force && userId && fetchInProgress.current === userId) return;
+      fetchInProgress.current = userId || null;
+      try {
+        setFirebaseUser(fbUser);
+        const mapped = fbUser ? toAuthUser(fbUser) : null;
+        setUser(mapped);
+        if (userId && mapped) {
+          const [profile] = await Promise.all([fetchUserProfile(userId, mapped), fetchChildrenData(userId)]);
+          setUserProfile(profile || getProfileFromUser(mapped));
+        } else {
+          setUserProfile(null);
+          setChildren([]);
+          setActiveChild(null);
+          isAccountDeletedRef.current = false;
+          setIsAccountDeleted(false);
         }
-    }, []);
-
-    const fetchChildrenData = useCallback(async (userId: string) => {
-        try {
-            const fetchTask = async (): Promise<Child[]> => {
-                const { data, error } = await supabase
-                    .from('children')
-                    .select('*, birthdate, gender, preferred_topics')
-                    .eq('parent_id', userId);
-                
-                if (error) throw error;
-                
-                if (data) {
-                    type ChildRow = Omit<Child, 'age' | 'gender' | 'preferred_topics'> & {
-                        gender?: string | null;
-                        preferred_topics?: unknown;
-                    };
-                    const childrenWithAge = (data as ChildRow[]).map((child) => {
-                        const age = calculateExactAge(child.birthdate);
-                        return { 
-                            ...child, 
-                            age,
-                            gender: child.gender || undefined,
-                            preferred_topics: Array.isArray(child.preferred_topics) ? (child.preferred_topics as string[]) : []
-                        };
-                    });
-                    setChildren(childrenWithAge);
-                    return childrenWithAge;
-                }
-                setChildren([]);
-        setActiveChild(null);
-                return [];
-            };
-
-            // Hard 4-second timeout to prevent stalling
-            return await withTimeout(fetchTask(), 4000, []);
-        } catch (error) {
-            console.error("Error fetching children:", error);
-            setChildren([]);
-        setActiveChild(null);
-            return [];
+      } catch {
+        if (fbUser) {
+          const mapped = toAuthUser(fbUser);
+          setUser(mapped);
+          setUserProfile(getProfileFromUser(mapped));
         }
-    }, []);
-
-    const syncUserData = useCallback(async (currentSession: Session | null, force = false) => {
-        const userId = currentSession?.user?.id;
-        
-        // Allow re-entry when forced (e.g., from INITIAL_SESSION or explicit syncUser call)
-        if (!force && fetchInProgress.current === userId && userId) {
-            console.log("AuthContext: syncUserData already in progress for user:", userId);
-            return;
-        }
-        fetchInProgress.current = userId || null;
-
-        try {
-            setSession(currentSession);
-            const currentUser = currentSession?.user ?? null;
-            setUser(currentUser);
-
-            if (userId && currentUser) {
-                // Fetch profile and children in parallel with guaranteed timeout
-                const [profile] = await Promise.all([
-                    fetchUserProfile(userId, currentUser),
-                    fetchChildrenData(userId),
-                ]);
-                setUserProfile(profile || getProfileFromMetadata(currentUser));
-            } else {
-                setUserProfile(null);
-                setChildren([]);
-        setActiveChild(null);
-            }
-        } catch (err) {
-            console.error("Error syncing user data:", err);
-            if (currentSession?.user) {
-                setUser(currentSession.user);
-                setUserProfile(getProfileFromMetadata(currentSession.user));
-            }
-        } finally {
-            setLoading(false);
-            setIsInitialized(true);
-            isInitRef.current = true;
-            fetchInProgress.current = null;
-        }
-    }, [fetchUserProfile, fetchChildrenData]);
-
-    const signOut = useCallback(async () => {
-        // Clear timer if any
-        if (inactivityTimer.current) {
-            clearTimeout(inactivityTimer.current);
-            inactivityTimer.current = null;
-        }
-
-        // 1. Clear local UI state immediately for responsive feel
-        setUser(null);
-        setSession(null);
-        setUserProfile(null);
-        setChildren([]);
-        setActiveChild(null);
+      } finally {
         setLoading(false);
         setIsInitialized(true);
+        isInitRef.current = true;
+        fetchInProgress.current = null;
+      }
+    },
+    [fetchUserProfile, fetchChildrenData],
+  );
 
-        // 2. Clear all possible storage keys and cookies immediately
-        if (typeof window !== 'undefined') {
-            // LocalStorage/SessionStorage
-            const keysToRemove = [
-                'bookok-auth-token',
-                'supabase.auth.token',
-                'bookok_active_child_id',
-            ];
-            
-            try {
-                // Collect any dynamic Supabase client keys matching sb-*-auth-token or related keywords
-                for (let i = 0; i < localStorage.length; i++) {
-                    const key = localStorage.key(i);
-                    if (key && (key.startsWith('sb-') || key.includes('auth-token') || key.includes('supabase'))) {
-                        keysToRemove.push(key);
-                    }
-                }
-                for (let i = 0; i < sessionStorage.length; i++) {
-                    const key = sessionStorage.key(i);
-                    if (key && (key.startsWith('sb-') || key.includes('auth-token') || key.includes('supabase'))) {
-                        keysToRemove.push(key);
-                    }
-                }
-            } catch (storageErr) {
-                console.warn("Storage scanning warning:", storageErr);
-            }
-            
-            keysToRemove.forEach(key => {
-                localStorage.removeItem(key);
-                sessionStorage.removeItem(key);
-            });
+  const signOut = useCallback(async () => {
+    setUser(null);
+    setFirebaseUser(null);
+    setUserProfile(null);
+    setChildren([]);
+    setActiveChild(null);
+    isAccountDeletedRef.current = false;
+    setIsAccountDeleted(false);
+    setLoading(false);
+    setIsInitialized(true);
+    storage.removeItem(ACTIVE_CHILD_KEY);
+    try {
+      await Promise.race([
+        Promise.allSettled([fbSignOut(firebaseAuth()), signOutNativeProviders()]),
+        new Promise((_, reject) => setTimeout(() => reject(new Error("SignOut timeout")), 3000)),
+      ]);
+    } catch {
+      // 서버/네이티브 로그아웃 실패는 무시(로컬 상태는 이미 비웠다)
+    }
+  }, []);
 
-            // Clear native Capacitor Preferences if on native platform
-            if (Capacitor.isNativePlatform()) {
-                try {
-                    const { Preferences } = await import('@capacitor/preferences');
-                    await Preferences.clear();
-                } catch (prefErr) {
-                    console.warn("Preferences clear error:", prefErr);
-                }
-            }
+  useEffect(() => {
+    let isMounted = true;
+    const failsafe = setTimeout(() => {
+      if (isMounted && !isInitRef.current) {
+        setLoading(false);
+        setIsInitialized(true);
+        isInitRef.current = true;
+      }
+    }, 4500);
 
-            // Cookies: SSR using @supabase/ssr often relies on cookies.
-            // We clear them explicitly to prevent the middleware or server components 
-            // from restoring the session.
-            document.cookie.split(';').forEach(cookie => {
-                const name = cookie.split('=')[0].trim();
-                if (name.includes('auth-token') || name.includes('supabase')) {
-                    document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;`;
-                }
-            });
-        }
+    const unsubscribe = onAuthStateChanged(firebaseAuth(), (fbUser) => {
+      if (!isMounted) return;
+      void syncUserData(fbUser, true);
+    });
 
-        try {
-            // 3. Attempt server-side sign out (with timeout to prevent hanging)
-            const signOutPromise = supabase.auth.signOut();
-            const timeoutPromise = new Promise((_, reject) => 
-                setTimeout(() => reject(new Error("SignOut timeout")), 3000)
-            );
-            
-            await Promise.race([signOutPromise, timeoutPromise]);
-            console.log("Successfully signed out from Supabase");
-        } catch (error) {
-            console.warn("Supabase signOut error (handled):", error);
-        }
-    }, []);
+    const appSub = AppState.addEventListener("change", (state) => {
+      if (state !== "active") {
+        backgroundedAt.current = Date.now();
+        return;
+      }
+      const away = backgroundedAt.current ? Date.now() - backgroundedAt.current : 0;
+      backgroundedAt.current = null;
+      const current = firebaseAuth().currentUser;
+      if (current && away > INACTIVITY_TIMEOUT) {
+        void signOut();
+      } else if (current) {
+        void syncUserData(current, false);
+      }
+    });
 
-    // Auto Logout Logic
-    const resetInactivityTimer = useCallback(() => {
-        if (inactivityTimer.current) {
-            clearTimeout(inactivityTimer.current);
-        }
-        
-        if (user) {
-            inactivityTimer.current = setTimeout(() => {
-                console.log("Auto logging out due to inactivity");
-                signOut();
-            }, INACTIVITY_TIMEOUT);
-        }
-    }, [user, signOut]);
-
-    useEffect(() => {
-        if (user) {
-            const events = ['mousedown', 'keydown', 'scroll', 'touchstart'];
-            
-            const handleActivity = () => {
-                resetInactivityTimer();
-            };
-
-            events.forEach(event => {
-                window.addEventListener(event, handleActivity);
-            });
-
-            resetInactivityTimer();
-
-            return () => {
-                events.forEach(event => {
-                    window.removeEventListener(event, handleActivity);
-                });
-                if (inactivityTimer.current) {
-                    clearTimeout(inactivityTimer.current);
-                }
-            };
-        }
-    }, [user, resetInactivityTimer]);
-
-    useEffect(() => {
-        // Failsafe: force initialization after 4.5s to prevent any infinite loading skeleton
-        const failsafeTimer = setTimeout(() => {
-            if (isMounted && !isInitRef.current) {
-                console.warn("AuthContext: Failsafe timer fired. Forcing initialization.");
-                setLoading(false);
-                setIsInitialized(true);
-                isInitRef.current = true;
-            }
-        }, 4500);
-
-        let isMounted = true;
-
-        const initSession = async () => {
-            try {
-                let initialSession = null;
-                const maxRetries = Capacitor.isNativePlatform() ? 3 : 1;
-                
-                for (let i = 0; i < maxRetries; i++) {
-                    const { data } = await supabase.auth.getSession();
-                    initialSession = data.session;
-                    if (initialSession) break;
-                    
-                    // Native: CapacitorStorage(Preferences) may not have loaded the token yet
-                    if (i < maxRetries - 1) {
-                        console.log(`AuthContext: Session null on attempt ${i + 1}, retrying in ${300 * (i + 1)}ms...`);
-                        await new Promise(r => setTimeout(r, 300 * (i + 1)));
-                    }
-                }
-                
-                if (isMounted) {
-                    await syncUserData(initialSession);
-                    // Clean up sensitive OAuth access_token hash from address bar if present
-                    if (typeof window !== 'undefined' && window.location.hash.includes('access_token')) {
-                        window.history.replaceState(null, '', window.location.pathname + window.location.search);
-                    }
-                }
-            } catch (err) {
-                console.error("Initial session fetch error:", err);
-                if (isMounted) {
-                    setLoading(false);
-                    setIsInitialized(true);
-                    isInitRef.current = true;
-                }
-            }
-        };
-
-        // Initial session check
-        if (typeof window !== 'undefined') {
-            const sessionActive = sessionStorage.getItem('bookok_session_active');
-            const keepLoggedIn = localStorage.getItem('bookok_keep_logged_in');
-            
-            // On native mobile apps, users expect persistent login.
-            // Force sign-out on cold start if keepLoggedIn === 'false' should ONLY apply to web browsers.
-            const isNative = Capacitor.isNativePlatform();
-            if (!isNative && !sessionActive && keepLoggedIn === 'false') {
-                console.log("AuthContext: Session ended (keepLoggedIn is false on Web). Force sign out.");
-                
-                // Clean all auth storage keys immediately
-                const keysToRemove = ['bookok-auth-token', 'supabase.auth.token'];
-                for (let i = 0; i < localStorage.length; i++) {
-                    const key = localStorage.key(i);
-                    if (key && (key.startsWith('sb-') || key.includes('auth-token') || key.includes('supabase'))) {
-                        keysToRemove.push(key);
-                    }
-                }
-                keysToRemove.forEach(k => localStorage.removeItem(k));
-                
-                // Clean cookies
-                document.cookie.split(';').forEach(cookie => {
-                    const name = cookie.split('=')[0].trim();
-                    if (name.includes('auth-token') || name.includes('supabase')) {
-                        document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;`;
-                    }
-                });
-
-                // Call signOut server API silently in the background
-                supabase.auth.signOut().catch(e => console.warn(e));
-
-                setLoading(false);
-                setIsInitialized(true);
-                isInitRef.current = true;
-                sessionStorage.setItem('bookok_session_active', 'true');
-            } else {
-                sessionStorage.setItem('bookok_session_active', 'true');
-                initSession();
-            }
-        } else {
-            initSession();
-        }
-
-        // Listen for auth changes
-        // Decouple using setTimeout(..., 0) to avoid Supabase Auth lock deadlocks
-        const { data: authListener } = supabase.auth.onAuthStateChange((event, currentSession) => {
-            console.log("Auth event received:", event);
-
-            // Skip INITIAL_SESSION because initSession() already handles it
-            if (event === 'INITIAL_SESSION') {
-                return;
-            }
-
-            setTimeout(async () => {
-                if (!isMounted) return;
-
-                if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
-                    // Use force=true to ensure data is re-fetched after login
-                    await syncUserData(currentSession, true);
-                    router.refresh();
-                } else if (event === 'SIGNED_OUT') {
-                    await syncUserData(null, true);
-                    router.refresh();
-                }
-            }, 0);
-        });
-
-        // Listen for deep link events & App State changes on native platform
-        let deepLinkSub: Promise<PluginListenerHandle> | null = null;
-        let appStateSub: Promise<PluginListenerHandle> | null = null;
-
-        if (Capacitor.isNativePlatform()) {
-            const handleDeepLink = async (event: { url: string }) => {
-                console.log("App opened with URL:", event.url);
-                if (event.url.includes('auth-callback') || event.url.includes('code=')) {
-                    // Close the In-App browser
-                    Browser.close().catch(() => {});
-
-                    setLoading(true);
-                    try {
-                        // 1. Check for PKCE Authorization Code (?code=...)
-                        if (event.url.includes('code=')) {
-                            try {
-                                const urlObj = new URL(event.url.replace('#', '?'));
-                                const code = urlObj.searchParams.get('code');
-                                if (code) {
-                                    console.log("Exchanging PKCE code for session:", code);
-                                    const { data, error } = await supabase.auth.exchangeCodeForSession(code);
-                                    if (!error && data.session) {
-                                        console.log("PKCE Session exchange successful!");
-                                        await supabase.auth.setSession({
-                                            access_token: data.session.access_token,
-                                            refresh_token: data.session.refresh_token,
-                                        });
-                                        setTimeout(async () => {
-                                            if (isMounted) {
-                                                await syncUserData(data.session, true);
-                                                router.refresh();
-                                            }
-                                        }, 0);
-                                    } else {
-                                        console.error("PKCE Session exchange error:", error);
-                                    }
-                                    return;
-                                }
-                            } catch (e) {
-                                console.error("Failed to parse code URL:", e);
-                            }
-                        }
-
-                        // 2. Check for hash parameters (#access_token=...)
-                        const hash = event.url.split('#')[1];
-                        if (hash) {
-                            try {
-                                const params = new URLSearchParams(hash);
-                                const accessToken = params.get('access_token');
-                                const refreshToken = params.get('refresh_token');
-
-                                if (accessToken && refreshToken) {
-                                    const { data, error } = await supabase.auth.setSession({
-                                        access_token: accessToken,
-                                        refresh_token: refreshToken
-                                    });
-                                    if (!error && data.session) {
-                                        setTimeout(async () => {
-                                            if (isMounted) {
-                                                await syncUserData(data.session, true);
-                                                router.refresh();
-                                            }
-                                        }, 0);
-                                    } else {
-                                        console.error("Failed to set session from deep link:", error);
-                                    }
-                                }
-                            } catch (e) {
-                                console.error("Failed to parse hash URL:", e);
-                            }
-                        }
-                    } finally {
-                        setLoading(false);
-                        setIsInitialized(true);
-                        isInitRef.current = true;
-                    }
-                }
-            };
-
-            deepLinkSub = App.addListener('appUrlOpen', handleDeepLink);
-
-            // 3. Handle App Resume (Background to Foreground) to refresh expired tokens safely
-            const handleAppStateChange = (state: { isActive: boolean }) => {
-                if (state.isActive) {
-                    console.log("Capacitor App resumed (isActive: true), verifying session...");
-                    setTimeout(async () => {
-                        if (!isMounted) return;
-                        try {
-                            const { data: { session: currentSession } } = await supabase.auth.getSession();
-                            if (currentSession) {
-                                await syncUserData(currentSession, false);
-                            }
-                        } catch (resumeErr) {
-                            console.warn("Failed to sync session on app resume:", resumeErr);
-                        }
-                    }, 150);
-                }
-            };
-
-            appStateSub = App.addListener('appStateChange', handleAppStateChange);
-
-            // 4. Check for initial launch URL if the app was completely closed/cold-started via deep link
-            App.getLaunchUrl().then(async (launchUrlObj) => {
-                if (launchUrlObj?.url) {
-                    console.log("App cold-launched with URL:", launchUrlObj.url);
-                    await handleDeepLink({ url: launchUrlObj.url });
-                }
-            }).catch(err => {
-                console.error("Failed to check launch URL:", err);
-            });
-        }
-
-        return () => {
-            isMounted = false;
-            clearTimeout(failsafeTimer);
-            authListener.subscription.unsubscribe();
-            if (deepLinkSub) {
-                deepLinkSub.then((s) => s.remove());
-            }
-            if (appStateSub) {
-                appStateSub.then((s) => s.remove());
-            }
-        };
-    }, [syncUserData, router]);
-
-
-    const refreshProfile = async () => {
-        if (user) await fetchUserProfile(user.id);
+    return () => {
+      isMounted = false;
+      clearTimeout(failsafe);
+      unsubscribe();
+      appSub.remove();
     };
+  }, [syncUserData, signOut]);
 
-    const refreshChildren = async () => {
-        if (user) await fetchChildrenData(user.id);
-    };
+  const refreshProfile = useCallback(async () => {
+    if (user) await fetchUserProfile(user.id, user);
+  }, [user, fetchUserProfile]);
 
-    const syncUser = useCallback(async (currentSession: Session | null) => {
-        setLoading(true);
-        await syncUserData(currentSession, true);
-    }, [syncUserData]);
+  const refreshChildren = useCallback(async () => {
+    if (user) await fetchChildrenData(user.id);
+  }, [user, fetchChildrenData]);
 
-    return (
-        <AuthContext.Provider value={{ 
-            user, 
-            session, 
-            userProfile, 
-            children,
-            activeChild,
-            setActiveChild,
-            selectChild, 
-            loading, 
-            isInitialized,
-            isOnboardingModalOpen,
-            openOnboardingModal,
-            closeOnboardingModal,
-            signOut, 
-            refreshProfile, 
-            refreshChildren,
-            syncUser
-        }}>
-            {providerChildren}
-        </AuthContext.Provider>
-    );
+  const syncUser = useCallback(
+    async (fbUser: FirebaseUser | null) => {
+      setLoading(true);
+      await syncUserData(fbUser, true);
+    },
+    [syncUserData],
+  );
+
+  const restoreAccount = useCallback(async () => {
+    setIsRestoring(true);
+    setRestoreError(null);
+    try {
+      await restoreMe();
+      setIsAccountDeleted(false);
+      isAccountDeletedRef.current = false;
+      await syncUserData(firebaseUser, true);
+      if (isAccountDeletedRef.current) {
+        setRestoreError("복구 처리가 아직 끝나지 않았어요. 잠시 후 다시 시도해 주세요.");
+      }
+    } catch (err) {
+      setRestoreError(apiErrorMessage(err));
+    } finally {
+      setIsRestoring(false);
+    }
+  }, [firebaseUser, syncUserData]);
+
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        firebaseUser,
+        userProfile,
+        children,
+        activeChild,
+        setActiveChild,
+        selectChild,
+        loading,
+        isInitialized,
+        isOnboardingModalOpen,
+        openOnboardingModal,
+        closeOnboardingModal,
+        getIdToken: getFirebaseIdToken,
+        signOut,
+        refreshProfile,
+        refreshChildren,
+        syncUser,
+      }}
+    >
+      {providerChildren}
+      <ConfirmDialog
+        open={isAccountDeleted}
+        title="탈퇴 처리 중인 계정이에요"
+        description={restoreError ?? "복구하면 그대로 이어서 쓸 수 있어요."}
+        confirmLabel="복구하기"
+        cancelLabel="로그아웃"
+        busy={isRestoring}
+        onConfirm={restoreAccount}
+        onCancel={signOut}
+      />
+    </AuthContext.Provider>
+  );
 }
 
 export const useAuth = () => {
-    const context = useContext(AuthContext);
-    if (context === undefined) {
-        throw new Error("useAuth must be used within an AuthProvider");
-    }
-    return context;
+  const ctx = useContext(AuthContext);
+  if (ctx === undefined) throw new Error("useAuth must be used within an AuthProvider");
+  return ctx;
 };

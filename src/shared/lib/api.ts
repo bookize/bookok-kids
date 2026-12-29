@@ -1,77 +1,61 @@
-import { Capacitor } from '@capacitor/core';
-import { supabaseAnonKey } from './supabase';
+import { getFirebaseIdToken } from "./firebase";
+import { apiUrl, setAuthTokenProvider } from "./apiClient";
 
 /**
- * API Base URL for native/web environments.
- * - Native (Capacitor): Points to the deployed Vercel server
- * - Web (Browser): Uses relative paths (same origin)
- */
-const API_BASE_URL = Capacitor.isNativePlatform()
-  ? 'https://www.bookok.kr'
-  : '';
-
-/**
- * Prepends the correct base URL for API calls and normalizes trailing slashes
- * to avoid 308 permanent redirect issues on native WebViews.
+ * bookok-api 호출 진입점.
  *
- * @example
- * fetch(apiUrl('/api/recommendations?query=test'))
- * // Native: 'https://www.bookok.kr/api/recommendations/?query=test'
- * // Web:    '/api/recommendations/?query=test'
+ * - 데이터 호출은 `apiRequest`(./apiClient)를 쓴다: JSON·오류 형식·401 재시도·429/503 처리를 맡는다.
+ * - 토큰은 기본으로 Firebase ID 토큰을 붙인다. 테스트나 다른 로그인 방식은 `setAuthTokenProvider` 로 바꿔 끼운다.
+ * - `authFetch` 는 Response 를 그대로 다루는 곳(탈퇴 등)을 위해 남긴다.
  */
-export function apiUrl(path: string): string {
-  if (!path) return path;
-  
-  const [pathname, search] = path.split('?');
-  let normalizedPath = pathname;
-  
-  // Append trailing slash if missing and not a file path
-  if (normalizedPath && !normalizedPath.endsWith('/') && !normalizedPath.split('/').pop()?.includes('.')) {
-    normalizedPath = `${normalizedPath}/`;
-  }
-  
-  const queryString = search ? `?${search}` : '';
-  return `${API_BASE_URL}${normalizedPath}${queryString}`;
+export * from "./apiClient";
+
+setAuthTokenProvider((options) => getFirebaseIdToken(options?.forceRefresh ?? false));
+
+export interface ApiFetchOptions {
+  method?: string;
+  headers?: Record<string, string>;
+  body?: string;
+  /** true면 로그인 상태가 아닐 때 요청 전에 오류를 던진다. */
+  requireAuth?: boolean;
+  /** 401 응답 시 토큰 강제 갱신 후 1회 재시도할지 여부 (기본 true) */
+  retryOn401?: boolean;
 }
 
 /**
- * CORS-safe fetch helper that transparently uses CapacitorHttp for Native Mobile,
- * and standard fetch for Web Browsers. Automatically injects required Supabase
- * authorization headers for Edge Function calls to prevent 401 Unauthorized errors.
+ * bookok-api 공용 fetch 래퍼.
+ * Firebase ID 토큰이 있으면 `Authorization: Bearer <token>` 헤더를 자동으로 붙인다.
  */
-export async function safeFetch(url: string, options: { method?: string; headers?: Record<string, string>; body?: string } = {}) {
-  const headers = { ...(options.headers || {}) };
+export async function authFetch(pathOrUrl: string, options: ApiFetchOptions = {}): Promise<Response> {
+  const { requireAuth = false, retryOn401 = true, ...fetchOpts } = options;
+  const url = apiUrl(pathOrUrl);
 
-  // If calling Supabase Edge Functions, automatically ensure Authorization and apikey headers are present
-  if (url.includes('/functions/v1/')) {
-    if (!headers['apikey']) {
-      headers['apikey'] = supabaseAnonKey;
+  const buildHeaders = async (forceRefresh: boolean): Promise<Record<string, string>> => {
+    const headers: Record<string, string> = { ...(fetchOpts.headers || {}) };
+    if (fetchOpts.body && !headers["Content-Type"] && !headers["content-type"]) {
+      headers["Content-Type"] = "application/json";
     }
-    if (!headers['Authorization'] && !headers['authorization']) {
-      headers['Authorization'] = `Bearer ${supabaseAnonKey}`;
+    const token = await getFirebaseIdToken(forceRefresh);
+    if (!token && requireAuth) {
+      throw new Error("로그인이 필요합니다. 다시 로그인해 주세요.");
     }
-  }
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+    return headers;
+  };
 
-  if (Capacitor.isNativePlatform()) {
-    try {
-      const { CapacitorHttp } = await import('@capacitor/core');
-      
-      const response = await CapacitorHttp.request({
-        url: url,
-        method: options.method || 'GET',
-        headers: headers,
-        data: options.body ? JSON.parse(options.body) : undefined,
-      });
-
-      return {
-        ok: response.status >= 200 && response.status < 300,
-        status: response.status,
-        json: async () => response.data,
-      };
-    } catch (err) {
-      console.warn("CapacitorHttp failed, falling back to standard fetch:", err);
+  const res = await fetch(url, { ...fetchOpts, headers: await buildHeaders(false) });
+  if (res.status === 401 && retryOn401) {
+    const refreshedToken = await getFirebaseIdToken(true);
+    if (refreshedToken) {
+      const headers: Record<string, string> = { ...(fetchOpts.headers || {}) };
+      if (fetchOpts.body && !headers["Content-Type"] && !headers["content-type"]) {
+        headers["Content-Type"] = "application/json";
+      }
+      headers.Authorization = `Bearer ${refreshedToken}`;
+      return fetch(url, { ...fetchOpts, headers });
     }
   }
-
-  return fetch(url, { ...options, headers });
+  return res;
 }

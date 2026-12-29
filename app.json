@@ -1,0 +1,100 @@
+{
+  "expo": {
+    "name": "북콕 키즈",
+    "slug": "bookok-kids",
+    "owner": "szunis-team",
+    "version": "1.1.1",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "com.bookok.kr",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "bundleIdentifier": "com.bookok.kr",
+      "buildNumber": "50",
+      "supportsTablet": false,
+      "usesAppleSignIn": true,
+      "googleServicesFile": "./GoogleService-Info.plist"
+    },
+    "android": {
+      "package": "com.bookok.kr",
+      "versionCode": 50,
+      "googleServicesFile": "./google-services.json",
+      "adaptiveIcon": {
+        "backgroundColor": "#FFFFFF",
+        "foregroundImage": "./assets/icon.png"
+      }
+    },
+    "web": {
+      "output": "single"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#FFFFFF",
+          "image": "./assets/splash.png",
+          "imageWidth": 200
+        }
+      ],
+      "expo-sharing",
+      "expo-secure-store",
+      "@react-native-firebase/app",
+      "@react-native-firebase/auth",
+      "./plugins/withFirebaseConfigure",
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.899136641561-mk3tk7de8u5aop9l02u4cl2riehhqicq"
+        }
+      ],
+      [
+        "@react-native-kakao/core",
+        {
+          "nativeAppKey": "1495f88302a5fbf70f36c44ecf7519ed",
+          "android": {
+            "authCodeHandlerActivity": true
+          },
+          "ios": {
+            "handleKakaoOpenUrl": true
+          }
+        }
+      ],
+      "expo-apple-authentication",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "사용자의 프로필 사진 등록 및 커뮤니티 게시글 사진 첨부를 위해 사진 라이브러리 접근 권한이 필요합니다.",
+          "cameraPermission": "사용자의 프로필 사진 등록 및 커뮤니티 게시글 사진 첨부를 위해 카메라 접근 권한이 필요합니다."
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "useFrameworks": "dynamic",
+            "usePrecompiledModules": false
+          },
+          "android": {
+            "extraMavenRepos": [
+              "https://devrepo.kakao.com/nexus/content/groups/public/"
+            ]
+          }
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "d2b064f6-915f-4f7d-be69-c47abaef25c7"
+      }
+    }
+  }
+}

@@ -25,7 +25,7 @@ tools: Read, Grep, Glob, Bash, mcp__supabase__execute_sql
 ## 점검 항목
 
 1. **문해력 문제은행 & 스냅샷 현황**:
-   - `python .agents/skills/bookok-morning-shift/scripts/bookok_snapshot.py` 실행 결과의 `[3] 문해력 로컬 문제은행 현황` 확인
+   - 로컬 문제은행 `scripts/literacy/data/passages.json`(지문)·`words.json`(낱말 문항)을 읽어 학년별·유형별·상태별 문항 수 집계
    - `execute_sql`로 운영 DB(`holaqlorkluptvrcfwtu`)의 학년별 활성 지문(`literacy_passages WHERE is_active = true`)과 검증된 낱말/지문 문항(`literacy_questions WHERE is_verified = true`) 분포 및 실제 출제 편중(`literacy_assessments` 최근 7일 `passage_id` 빈도) 확인
 2. **문항 품질·변별도 & 오답 TOP (마케팅 연계 핵심)**:
    - `execute_sql`로 `SELECT * FROM public.get_literacy_item_analytics(NULL) LIMIT 50;` 실행
