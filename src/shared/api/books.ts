@@ -15,10 +15,10 @@ type RankingsQuery = QueryOf<"/api/v1/kids/books/rankings">;
 export type KidsRankingAge = NonNullable<RankingsQuery["age"]>;
 
 /** 검색(q 1~100자, page 1~20). 한 쪽은 0~50권이고 전체 건수 대신 hasNext 를 준다. */
-export const searchKidsBooks = (q: string, page = 1) => api.get("/api/v1/kids/books", { query: { q, page } });
+export const searchKidsBooks = (q: string, page = 1) => api.get("/api/v1/kids/books", { query: { q, page }, auth: "optional" });
 
 /** 홈 목록: 예스24 어린이·유아·세부 연령 카테고리의 베스트셀러·신간 최대 20권 */
-export const getKidsRankings = (query: RankingsQuery = {}) => api.get("/api/v1/kids/books/rankings", { query });
+export const getKidsRankings = (query: RankingsQuery = {}) => api.get("/api/v1/kids/books/rankings", { query, auth: "optional" });
 
 /** 상세(ISBN-13·10). 키즈 분류가 아니면 404 not_found */
 export const getKidsBook = (isbn: string) => api.get("/api/v1/kids/books/{isbn}", { path: { isbn } });
@@ -26,7 +26,7 @@ export const getKidsBook = (isbn: string) => api.get("/api/v1/kids/books/{isbn}"
 /* ───────────── 비로그인 보완(공개 경로) ───────────── */
 
 /**
- * 키즈 도서 경로(/api/v1/kids/books*)는 로그인이 필요하다. 로그인 전에도 검색·상세를 볼 수 있게
+ * 키즈 도서 경로(/api/v1/kids/books*)는 서버가 비로그인을 받기 전(bookok-api#133)이면 401 을 준다. 로그인 전에도 목록·검색·상세를 볼 수 있게
  * 공개 도서 경로(/api/v1/books*)를 부르되, 서버 키즈 경로와 같은 규칙(예스24 분류에 어린이·유아·초등·청소년)으로 앱이 거른다.
  */
 const KIDS_CATEGORY_PATTERN = /어린이|유아|초등|청소년/;

@@ -1,27 +1,42 @@
-import { ApiError } from "@shared/lib/api";
-import { bookFromApi, getKidsRankings, searchKidsBooks } from "@shared/api/books";
+import { bookFromApi, getKidsRankings, isKidsCategory, searchKidsBooks, searchPublicBooks } from "@shared/api/books";
 import { getChildRecommendations } from "@shared/api/librarian";
 import type { RecommendationTab } from "@shared/lib/constants";
 import type { QueryOf } from "@shared/api/client";
 import type { Book } from "@shared/types";
+import { collectPublicBooks, publicQueryFor, shouldUsePublicFallback } from "./publicFallback";
 
 /** 정렬(계약의 자녀 맞춤 추천 sort 값과 같다) */
 export type BookSort = NonNullable<QueryOf<"/api/v1/kids/children/{child_id}/recommendations">["sort"]>;
 
 const byPubDateDesc = (a: Book, b: Book) => (b.pubDate || "").localeCompare(a.pubDate || "");
 
+const sortBooks = (books: Book[], sort: BookSort) => (sort === "latest" ? [...books].sort(byPubDateDesc) : books);
+
+/** 키즈 경로로 부르고, 비로그인 거절·서버 장애면 공개 검색을 키즈 분류로 걸러 대신 보여준다 */
+async function withPublicFallback(tab: Pick<RecommendationTab, "query" | "rankingAge">, sort: BookSort, load: () => Promise<Book[]>): Promise<Book[]> {
+  try {
+    return await load();
+  } catch (err) {
+    if (!shouldUsePublicFallback(err)) throw err;
+    const query = publicQueryFor(tab);
+    const items = await collectPublicBooks(
+      async (page) => (await searchPublicBooks(query, page)).items,
+      (b) => isKidsCategory(b.sourceCategory),
+    );
+    return sortBooks(items.map(bookFromApi), sort);
+  }
+}
+
 /** 키즈 도서 검색 결과. 인기순은 예스24 검색 순서 그대로, 최신순은 출간일로 다시 정렬한다 */
 export async function fetchKidsSearchBooks(query: string, sort: BookSort = "popular"): Promise<Book[]> {
-  const res = await searchKidsBooks(query);
-  const books = res.items.map(bookFromApi);
-  return sort === "latest" ? [...books].sort(byPubDateDesc) : books;
+  return withPublicFallback({ query }, sort, async () => sortBooks((await searchKidsBooks(query)).items.map(bookFromApi), sort));
 }
 
 /** 홈 '더보기' 탭 하나의 목록(검색어 또는 연령별 베스트셀러·신간) */
 export async function fetchTabBooks(tab: RecommendationTab, sort: BookSort = "popular"): Promise<Book[]> {
-  if (tab.rankingAge) {
-    const res = await getKidsRankings({ kind: sort === "latest" ? "new" : "bestseller", age: tab.rankingAge });
-    return res.items.map(bookFromApi);
+  const age = tab.rankingAge;
+  if (age) {
+    return withPublicFallback({ rankingAge: age }, sort, async () => (await getKidsRankings({ kind: sort === "latest" ? "new" : "bestseller", age })).items.map(bookFromApi));
   }
   return tab.query ? fetchKidsSearchBooks(tab.query, sort) : [];
 }
@@ -40,6 +55,3 @@ export async function fetchChildPicks(childId: string | number, sort: BookSort =
     groups: res.groups.map((g) => ({ interestId: g.interestId, label: g.label, books: g.books.map(bookFromApi) })),
   };
 }
-
-/** 로그인이 필요해 못 불러온 경우(비로그인) */
-export const isLoginRequired = (err: unknown) => err instanceof ApiError && err.status === 401;

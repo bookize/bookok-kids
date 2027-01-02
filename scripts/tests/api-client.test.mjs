@@ -108,6 +108,33 @@ test("auth: false 면 토큰 없이 보낸다", async () => {
   assert.equal(calls[0].headers.Authorization, undefined);
 });
 
+test('auth: "optional" 이면 토큰이 없어도 보내고, 401 이어도 다시 보내지 않는다', async () => {
+  api.setAuthTokenProvider(async () => null);
+  const ok = mockFetch(json(200, { items: [] }));
+  assert.deepEqual(await api.apiRequest("/api/v1/kids/books", { auth: "optional" }), { items: [] });
+  assert.equal(ok[0].headers.Authorization, undefined);
+
+  const denied = mockFetch(json(401, { error: "unauthorized" }));
+  await assert.rejects(api.apiRequest("/api/v1/kids/books", { auth: "optional" }), (err) => err.status === 401);
+  assert.equal(denied.length, 1);
+});
+
+test('auth: "optional" 이면 비로그인이어도 App Check 토큰을 붙인다', async () => {
+  api.setAuthTokenProvider(async () => null);
+  api.setAppCheckTokenProvider(async () => "ac");
+  const calls = mockFetch(json(200, { items: [] }));
+  await api.apiRequest("/api/v1/kids/books", { auth: "optional" });
+  assert.equal(calls[0].headers["X-Firebase-AppCheck"], "ac");
+});
+
+test('auth: "optional" 이면 토큰이 있을 때 붙이고 401 이면 새 토큰으로 다시 보낸다', async () => {
+  api.setAuthTokenProvider(async (opts) => (opts?.forceRefresh ? "fresh" : "stale"));
+  const calls = mockFetch(json(401, { error: "unauthorized" }), json(200, { items: [] }));
+  await api.apiRequest("/api/v1/kids/books", { auth: "optional" });
+  assert.equal(calls[0].headers.Authorization, "Bearer stale");
+  assert.equal(calls[1].headers.Authorization, "Bearer fresh");
+});
+
 test("401 이면 forceRefresh 로 새 토큰을 받아 한 번만 다시 보낸다", async () => {
   const asked = [];
   api.setAuthTokenProvider(async (opts) => {

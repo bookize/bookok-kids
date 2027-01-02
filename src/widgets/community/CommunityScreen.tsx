@@ -2,12 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ChevronLeft, Edit3, Heart, MessageSquare } from "lucide-react-native";
+import { ChevronLeft, Edit3, Heart, MessageSquare, Users } from "lucide-react-native";
 import { useAuth } from "@features/auth/AuthContext";
+import { useLoginModal } from "@features/auth/LoginModalContext";
 import { ApiError, apiErrorMessage } from "@shared/lib/api";
 import { listPosts, postImageUrl, type PostCategory, type PostSort } from "@shared/api/community";
 import { createConsent, hasConsent, KIDS_COMMUNITY_TERMS_VERSION, listConsents } from "@shared/api/me";
 import type { PostSummary } from "@shared/api/schema";
+import EmptyState from "@shared/ui/EmptyState";
 import Screen from "@shared/ui/Screen";
 import SkeletonLoader from "@shared/ui/SkeletonLoader";
 import AuthImage from "@shared/ui/AuthImage";
@@ -30,6 +32,7 @@ export default function CommunityScreen() {
   const toast = useToast();
   const insets = useSafeAreaInsets();
   const { user, isInitialized, loading: authLoading } = useAuth();
+  const { openLoginModal } = useLoginModal();
 
   const [activeSubMenu, setActiveSubMenu] = useState("전체 게시글");
   const [posts, setPosts] = useState<PostSummary[]>([]);
@@ -115,6 +118,9 @@ export default function CommunityScreen() {
   // 탭으로 다시 돌아오면(글쓰기·차단 후 등) 웹처럼 첫 페이지를 다시 불러온다
   const subMenuRef = useRef(activeSubMenu);
   subMenuRef.current = activeSubMenu;
+  // 포커스 콜백은 처음 만든 것을 계속 쓰므로, 로그인 상태가 바뀐 뒤에도 최신 함수를 부르게 한다
+  const fetchPostsRef = useRef(fetchPosts);
+  fetchPostsRef.current = fetchPosts;
   const firstFocus = useRef(true);
   useFocusEffect(
     useCallback(() => {
@@ -124,11 +130,10 @@ export default function CommunityScreen() {
       }
       let cancelled = false;
       setPage(1);
-      fetchPosts(subMenuRef.current, 1, true, () => cancelled, true);
+      fetchPostsRef.current(subMenuRef.current, 1, true, () => cancelled, true);
       return () => {
         cancelled = true;
       };
-      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []),
   );
 
@@ -158,7 +163,7 @@ export default function CommunityScreen() {
           <Text className="text-[17px] font-black tracking-tight text-gray-900">커뮤니티</Text>
         </View>
         <Pressable
-          onPress={() => router.push("/community/write")}
+          onPress={() => (user ? router.push("/community/write") : openLoginModal())}
           accessibilityRole="button"
           accessibilityLabel="글쓰기"
           className="h-11 w-11 items-center justify-center rounded-full active:bg-gray-100"
@@ -192,6 +197,16 @@ export default function CommunityScreen() {
     <Screen header={header} className="bg-[#F8F9FA]" contentClassName="p-4 pb-8">
       {loading ? (
         <SkeletonLoader count={4} type="list" />
+      ) : !user ? (
+        <View className="rounded-[28px] border border-gray-100 bg-white">
+          <EmptyState
+            icon={Users}
+            title="로그인하고 함께 이야기해요"
+            description="다른 부모님들의 독서·교육 고민과 이야기를 로그인 후 볼 수 있어요."
+            actionLabel="로그인하기"
+            onAction={openLoginModal}
+          />
+        </View>
       ) : (
         <View className="gap-4">
           {/* 공지 상단 고정 */}
@@ -285,7 +300,7 @@ export default function CommunityScreen() {
 
           {posts.length === 0 && (
             <View className="py-20">
-              <Text className="text-center text-sm font-extrabold text-gray-400">{user ? "게시글이 없습니다." : "로그인하면 커뮤니티 글을 볼 수 있어요."}</Text>
+              <Text className="text-center text-sm font-extrabold text-gray-400">게시글이 없습니다.</Text>
             </View>
           )}
 

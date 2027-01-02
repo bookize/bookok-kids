@@ -7,7 +7,7 @@ import { RECOMMENDATION_TABS, type RecommendationTab } from "@shared/lib/constan
 import EmptyState from "@shared/ui/EmptyState";
 import SkeletonLoader from "@shared/ui/SkeletonLoader";
 import BookGrid from "./BookGrid";
-import { fetchTabBooks, isLoginRequired } from "./bookSources";
+import { fetchTabBooks } from "./bookSources";
 import Yes24Attribution from "./Yes24Attribution";
 
 interface RecommendationSectionProps {
@@ -25,7 +25,8 @@ interface RecommendationSectionProps {
 export default function RecommendationSection({ title, subtitle, query, rankingAge, backgroundColor = "bg-white", limit }: RecommendationSectionProps) {
   const [books, setBooks] = useState<Book[]>([]);
   const [loading, setLoading] = useState(true);
-  const [needsLogin, setNeedsLogin] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const router = useRouter();
   const pathname = usePathname();
 
@@ -54,13 +55,14 @@ export default function RecommendationSection({ title, subtitle, query, rankingA
     let cancelled = false;
     const fetchBooks = async () => {
       setLoading(true);
-      setNeedsLogin(false);
+      setFailed(false);
       try {
         const list = await fetchTabBooks(currentSource, sortBy === "PublishTime" ? "latest" : "popular");
         if (!cancelled) setBooks(limit ? list.slice(0, limit) : list);
       } catch (err) {
         if (cancelled) return;
-        setNeedsLogin(isLoginRequired(err));
+        console.warn("Recommendation books error:", err);
+        setFailed(true);
         setBooks([]);
       } finally {
         if (!cancelled) setLoading(false);
@@ -71,21 +73,13 @@ export default function RecommendationSection({ title, subtitle, query, rankingA
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentKey, sortBy, limit, title, activeTab]);
+  }, [currentKey, sortBy, limit, title, activeTab, attempt]);
 
   const goHome = () => {
     // 홈의 ?section= 상세 화면이면 파라미터만 지워 홈 목록으로
     if (pathname === "/") router.setParams({ section: undefined });
     else router.navigate("/");
   };
-
-  if (!loading && books.length === 0) {
-    return (
-      <View className={`py-16 px-6 ${backgroundColor}`}>
-        <EmptyState icon={BookX} title={title} description={needsLogin ? "로그인하면 아이에게 맞는 추천 도서를 볼 수 있어요." : "추천 도서를 불러올 수 없거나, 조건에 맞는 책이 없습니다."} actionLabel="홈으로 돌아가기" onAction={goHome} />
-      </View>
-    );
-  }
 
   return (
     <View className="py-8">
@@ -140,6 +134,16 @@ export default function RecommendationSection({ title, subtitle, query, rankingA
 
       {loading ? (
         <SkeletonLoader count={4} type="card" />
+      ) : books.length === 0 ? (
+        <View className={backgroundColor}>
+          <EmptyState
+            icon={BookX}
+            title={failed ? "추천 도서를 불러오지 못했어요" : "조건에 맞는 책이 없어요"}
+            description={failed ? "잠시 후 다시 시도해 주세요." : tabs.length > 0 ? "다른 분류를 선택해 보세요." : "다른 추천 도서를 둘러보세요."}
+            actionLabel={failed ? "다시 시도" : "홈으로 돌아가기"}
+            onAction={failed ? () => setAttempt((n) => n + 1) : goHome}
+          />
+        </View>
       ) : (
         <>
           <BookGrid books={books.slice(0, limit || displayCount)} onSelectBook={(book) => router.push({ pathname: "/book", params: { id: String(book.id) } })} size="small" />
