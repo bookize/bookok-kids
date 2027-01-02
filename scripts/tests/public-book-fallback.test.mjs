@@ -44,6 +44,15 @@ test("일부 쪽만 실패하면 나머지로 보여주고, 모두 실패하면 
     return [book(`p${page}`)];
   }, isKids);
   assert.deepEqual(partial.map((b) => b.isbn13), ["p1", "p3"]);
+  // 실패한 쪽이 있는데 남은 책이 없으면 빈 결과가 아니라 실패다(다시 시도를 보여준다)
+  await assert.rejects(
+    collectPublicBooks(async (page) => {
+      if (page === 2) throw fail;
+      return [book("adult", "국내도서-소설/시/희곡")];
+    }, isKids),
+    fail,
+  );
+  assert.deepEqual(await collectPublicBooks(async () => [], isKids), []);
   await assert.rejects(
     collectPublicBooks(async () => {
       throw fail;

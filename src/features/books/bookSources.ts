@@ -1,4 +1,4 @@
-import { bookFromApi, getKidsRankings, isKidsCategory, searchKidsBooks, searchPublicBooks } from "@shared/api/books";
+import { bookFromApi, getKidsBook, getKidsRankings, getPublicKidsBook, isKidsCategory, searchKidsBooks, searchPublicBooks } from "@shared/api/books";
 import { getChildRecommendations } from "@shared/api/librarian";
 import type { RecommendationTab } from "@shared/lib/constants";
 import type { QueryOf } from "@shared/api/client";
@@ -39,6 +39,17 @@ export async function fetchTabBooks(tab: RecommendationTab, sort: BookSort = "po
     return withPublicFallback({ rankingAge: age }, sort, async () => (await getKidsRankings({ kind: sort === "latest" ? "new" : "bestseller", age })).items.map(bookFromApi));
   }
   return tab.query ? fetchKidsSearchBooks(tab.query, sort) : [];
+}
+
+/** 도서 상세. 로그인 전이거나 키즈 경로를 못 쓰면(목록과 같은 기준) 공개 상세를 키즈 분류로 걸러 쓴다. 키즈 도서가 아니면 null */
+export async function fetchBookDetail(isbn: string, isLoggedIn: boolean) {
+  if (!isLoggedIn) return getPublicKidsBook(isbn);
+  try {
+    return await getKidsBook(isbn);
+  } catch (err) {
+    if (!shouldUsePublicFallback(err)) throw err;
+    return getPublicKidsBook(isbn);
+  }
 }
 
 export interface ChildPicks {

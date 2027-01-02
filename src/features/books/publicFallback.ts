@@ -35,12 +35,9 @@ export function publicQueryFor(tab: Pick<RecommendationTab, "query" | "rankingAg
   return tab.query ? PUBLIC_QUERIES[tab.query] || tab.query : "";
 }
 
-/** 여러 쪽을 함께 불러 키즈 분류만 쪽 순서대로 모은다. 일부 쪽의 실패는 넘기고, 모두 실패하면 오류를 던진다 */
+/** 여러 쪽을 함께 불러 키즈 분류만 쪽 순서대로 모은다. 일부 쪽이 실패해도 남은 책이 있으면 보여주고, 하나도 없으면 오류를 던진다 */
 export async function collectPublicBooks<T extends { isbn13: string }>(fetchPage: (page: number) => Promise<T[]>, isKids: (book: T) => boolean): Promise<T[]> {
   const results = await Promise.allSettled(PUBLIC_PAGES.map((page) => fetchPage(page)));
-  const firstFailure = results.find((r) => r.status === "rejected");
-  if (firstFailure && results.every((r) => r.status === "rejected")) throw firstFailure.reason;
-
   const byIsbn = new Map<string, T>();
   for (const result of results) {
     if (result.status !== "fulfilled") continue;
@@ -48,5 +45,7 @@ export async function collectPublicBooks<T extends { isbn13: string }>(fetchPage
       if (isKids(book) && !byIsbn.has(book.isbn13)) byIsbn.set(book.isbn13, book);
     }
   }
+  const firstFailure = results.find((r) => r.status === "rejected");
+  if (byIsbn.size === 0 && firstFailure) throw firstFailure.reason;
   return [...byIsbn.values()];
 }

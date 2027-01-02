@@ -58,7 +58,14 @@ export default function CommunityScreen() {
     };
   }, [user, isInitialized, authLoading]);
 
+  // 목록 요청 순번. 가장 최근 요청의 응답만 반영한다(새로고침·카테고리 전환·더 보기가 겹칠 때)
+  const requestSeq = useRef(0);
+  const [requesting, setRequesting] = useState(false);
+
   const fetchPosts = async (filterCategory: string, pageNum: number, isInitial: boolean = false, cancelledCheck?: () => boolean, silent = false) => {
+    const seq = ++requestSeq.current;
+    const isStale = () => seq !== requestSeq.current || !!cancelledCheck?.();
+    setRequesting(true);
     if (isInitial && !silent) setLoading(true);
 
     try {
@@ -71,7 +78,7 @@ export default function CommunityScreen() {
       const tab = CATEGORY_TABS.find((t) => t.key === filterCategory) ?? CATEGORY_TABS[0];
       const res = await listPosts({ category: tab.category, sort: tab.sort, page: pageNum });
 
-      if (cancelledCheck && cancelledCheck()) return;
+      if (isStale()) return;
 
       if (isInitial) {
         setPosts(res.items);
@@ -82,14 +89,18 @@ export default function CommunityScreen() {
           return [...prev, ...res.items.filter((p) => !seen.has(p.id))];
         });
       }
+      setPage(pageNum);
       setHasMore(res.hasNext);
     } catch (err) {
-      if (!cancelledCheck || !cancelledCheck()) {
+      if (!isStale()) {
         if (!(err instanceof ApiError && err.status === 401)) console.warn("Error fetching posts:", err instanceof ApiError ? `${err.status} ${err.code}` : err);
         toast.error(apiErrorMessage(err, "게시글을 불러오는데 실패했습니다."));
       }
     } finally {
-      if (isInitial && !silent) setLoading(false);
+      if (seq === requestSeq.current) {
+        setRequesting(false);
+        setLoading(false);
+      }
     }
   };
 
@@ -129,7 +140,6 @@ export default function CommunityScreen() {
         return;
       }
       let cancelled = false;
-      setPage(1);
       fetchPostsRef.current(subMenuRef.current, 1, true, () => cancelled, true);
       return () => {
         cancelled = true;
@@ -138,9 +148,8 @@ export default function CommunityScreen() {
   );
 
   const handleLoadMore = () => {
-    const nextPage = page + 1;
-    setPage(nextPage);
-    fetchPosts(activeSubMenu, nextPage, false);
+    if (requesting) return;
+    fetchPosts(activeSubMenu, page + 1, false);
   };
 
   const openPost = (id: number) => router.push(`/community/post?id=${id}`);
@@ -306,7 +315,13 @@ export default function CommunityScreen() {
 
           {hasMore && posts.length > 0 && (
             <View className="items-center pt-4">
-              <Pressable onPress={handleLoadMore} accessibilityRole="button" className="min-h-11 justify-center rounded-full border border-gray-200 bg-white px-5 py-2 active:bg-gray-50">
+              <Pressable
+                onPress={handleLoadMore}
+                disabled={requesting}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: requesting }}
+                className={`min-h-11 justify-center rounded-full border border-gray-200 bg-white px-5 py-2 active:bg-gray-50 ${requesting ? "opacity-50" : ""}`}
+              >
                 <Text className="text-xs font-black text-gray-500">더 보기 +</Text>
               </Pressable>
             </View>
