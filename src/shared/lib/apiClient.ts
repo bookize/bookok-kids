@@ -187,8 +187,8 @@ export interface ApiRequestOptions {
   /** 파일 그대로 보낼 본문(이미지 올리기). contentType 과 함께 쓴다 */
   rawBody?: Blob | ArrayBuffer | Uint8Array;
   contentType?: string;
-  /** 로그인 토큰을 붙인다(기본 true). 공개 경로만 false */
-  auth?: boolean;
+  /** 로그인 토큰을 붙인다(기본 true). 공개 경로만 false. "optional" 은 토큰이 있으면 붙이고 없으면 그냥 보낸다 */
+  auth?: boolean | "optional";
   signal?: AbortSignal;
   timeoutMs?: number;
 }
@@ -200,16 +200,15 @@ async function buildHeaders(opts: ApiRequestOptions, forceRefresh: boolean): Pro
 
   if (opts.auth !== false) {
     const token = authTokenProvider ? await authTokenProvider(forceRefresh ? { forceRefresh: true } : undefined) : null;
-    if (!token) throw new ApiError(401, "unauthorized", { message: "로그인 토큰이 없습니다" });
-    headers.Authorization = `Bearer ${token}`;
+    if (!token && opts.auth !== "optional") throw new ApiError(401, "unauthorized", { message: "로그인 토큰이 없습니다" });
+    if (token) headers.Authorization = `Bearer ${token}`;
     const appCheck = appCheckTokenProvider ? await appCheckTokenProvider().catch(() => null) : null;
     if (appCheck) headers["X-Firebase-AppCheck"] = appCheck;
   }
   return headers;
 }
 
-async function send(url: string, opts: ApiRequestOptions, forceRefresh: boolean): Promise<Response> {
-  const headers = await buildHeaders(opts, forceRefresh);
+async function send(url: string, opts: ApiRequestOptions, headers: Record<string, string>): Promise<Response> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), opts.timeoutMs ?? DEFAULT_TIMEOUT_MS);
   const onAbort = () => controller.abort();
@@ -237,9 +236,11 @@ async function send(url: string, opts: ApiRequestOptions, forceRefresh: boolean)
  */
 export async function apiRequest<T = void>(path: string, opts: ApiRequestOptions = {}): Promise<T> {
   const url = apiUrl(path, opts.query);
-  let res = await send(url, opts, false);
-  if (res.status === 401 && opts.auth !== false && authTokenProvider) {
-    res = await send(url, opts, true);
+  const headers = await buildHeaders(opts, false);
+  let res = await send(url, opts, headers);
+  // 토큰 없이 보낸 요청(비로그인)은 새로 받을 토큰이 없어 다시 보내지 않는다
+  if (res.status === 401 && headers.Authorization) {
+    res = await send(url, opts, await buildHeaders(opts, true));
   }
   if (!res.ok) throw await toApiError(res);
   if (res.status === 204) return undefined as T;

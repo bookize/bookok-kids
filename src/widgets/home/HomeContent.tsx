@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Image as ExpoImage } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { Bell, ChevronLeft, Plus, Search, SlidersHorizontal, X } from "lucide-react-native";
+import { ChevronLeft, Plus, Search, SlidersHorizontal, X } from "lucide-react-native";
 import type { Book, Child } from "@shared/types";
 import { useAuth } from "@features/auth/AuthContext";
 import { useLoginModal } from "@features/auth/LoginModalContext";
@@ -12,17 +12,17 @@ import RecommendationSection from "@features/books/RecommendationSection";
 import Yes24Attribution from "@features/books/Yes24Attribution";
 import { getChildRecommendationParams } from "@features/books/recommendationEngine";
 import { getInterestTopic, parseInterestIds } from "@features/books/interestTopics";
-import { fetchChildPicks, fetchKidsSearchBooks, fetchTabBooks, type ChildPicks } from "@features/books/bookSources";
+import { fetchChildPicks, fetchTabBooks, type ChildPicks } from "@features/books/bookSources";
 import ChildOnboardingModal from "@features/children/ChildOnboardingModal";
 import InterestSheet from "@features/children/InterestSheet";
 import InterestPromptCard from "@features/children/InterestPromptCard";
-import { ApiError } from "@shared/lib/api";
 import { storage } from "@shared/lib/storage";
 import MainPopup from "@shared/ui/MainPopup";
 import LibrarianTooltip from "@shared/ui/LibrarianTooltip";
 import { useToast } from "@shared/ui/Toast";
 import HomeBookRow, { SortPills } from "./HomeBookRow";
 import ReadingChallengeModal from "./ReadingChallengeModal";
+import { HOME_ROW_SIZE, logFetchError, useKidsSearchRow } from "./useKidsSearchRow";
 import { READING_KING_DAYS, useReadingChallenge } from "./useReadingChallenge";
 
 // AuthContext 와 같은 활성 자녀 저장 키
@@ -36,12 +36,6 @@ const SECTION_TO_MENU: Record<string, string> = {
 };
 
 const firstParam = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
-
-const logFetchError = (label: string, e: unknown) => {
-  // 비로그인(401)은 정상 흐름이라 남기지 않는다
-  if (e instanceof ApiError && e.status === 401) return;
-  console.warn(label, e instanceof ApiError ? `${e.status} ${e.code}` : e);
-};
 
 /** 홈 화면(웹 HomeContent 모바일 뷰 이식). `?section=` 더보기 목록, `?onboarding=child` 자녀 등록 */
 export default function HomeContent() {
@@ -58,14 +52,19 @@ export default function HomeContent() {
   const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
 
   const [activeChild, setActiveChild] = useState<Child | null>(null);
-  const { user, children, userProfile, isOnboardingModalOpen, closeOnboardingModal, openOnboardingModal } = useAuth();
+  const { user, isInitialized, children, userProfile, isOnboardingModalOpen, closeOnboardingModal, openOnboardingModal } = useAuth();
   const { openLoginModal } = useLoginModal();
+  const userId = user?.id;
+  // 로그인 확인이 끝난 뒤에 불러온다(로그인한 회원에게 비로그인 목록이 먼저 보이지 않게)
+  const booksReady = !!user || isInitialized;
 
   const isChildOnboardingOpen = isOnboardingModalOpen || onboardingParam === "child";
 
   // 아이 맞춤 추천
   const [customBooks, setCustomBooks] = useState<Book[]>([]);
-  const [customLoading, setCustomLoading] = useState(false);
+  const [customLoading, setCustomLoading] = useState(true);
+  const [customFailed, setCustomFailed] = useState(false);
+  const [customAttempt, setCustomAttempt] = useState(0);
   const [customSort, setCustomSort] = useState<"latest" | "popular">("popular");
 
   // 관심사 기반 추천 (관심사가 설정된 자녀 전용)
@@ -74,10 +73,6 @@ export default function HomeContent() {
   const [interestTab, setInterestTab] = useState("");
   const [promptDismissed, setPromptDismissed] = useState(false);
 
-  const [librarianBooks, setLibrarianBooks] = useState<Book[]>([]);
-  const [awardBooks, setAwardBooks] = useState<Book[]>([]);
-  const [librarianLoading, setLibrarianLoading] = useState(false);
-  const [awardLoading, setAwardLoading] = useState(false);
   const [librarianSort, setLibrarianSort] = useState<"latest" | "popular">("popular");
   const [awardSort, setAwardSort] = useState<"latest" | "popular">("popular");
 
@@ -151,21 +146,17 @@ export default function HomeContent() {
   };
 
   // 아이 맞춤 추천: 자녀가 있으면 서버가 자녀 관심사(관심사별 묶음)·나이(연령 기준 한 묶음)로 고른다.
-  // 자녀가 없으면 어린이 베스트셀러·신간. 키즈 API 는 로그인이 필요해 비로그인이면 비어 있다.
+  // 자녀가 없거나 비로그인이면 어린이 베스트셀러·신간.
   const activeChildId = activeChild?.id;
   useEffect(() => {
+    if (!booksReady) return;
     let cancelled = false;
     const fetchCustomPicks = async () => {
-      if (!user) {
-        setCustomBooks([]);
-        setInterestPicks([]);
-        setCustomLoading(false);
-        return;
-      }
       // 자녀·정렬이 바뀌면 이전 결과를 지운다(실패했을 때 다른 자녀의 추천이 남지 않게)
       setCustomBooks([]);
       setInterestPicks([]);
       setCustomLoading(true);
+      setCustomFailed(false);
       try {
         if (activeChildId) {
           const picks = await fetchChildPicks(activeChildId, customSort);
@@ -175,16 +166,18 @@ export default function HomeContent() {
             setCustomBooks([]);
           } else {
             setInterestPicks([]);
-            setCustomBooks((picks.groups[0]?.books ?? []).slice(0, 8));
+            setCustomBooks((picks.groups[0]?.books ?? []).slice(0, HOME_ROW_SIZE));
           }
         } else {
           const books = await fetchTabBooks({ label: "어린이", rankingAge: "child" }, customSort);
           if (cancelled) return;
           setInterestPicks([]);
-          setCustomBooks(books.slice(0, 8));
+          setCustomBooks(books.slice(0, HOME_ROW_SIZE));
         }
       } catch (e) {
+        if (cancelled) return;
         logFetchError("Custom books fetch error:", e);
+        setCustomFailed(true);
       } finally {
         if (!cancelled) setCustomLoading(false);
       }
@@ -194,63 +187,17 @@ export default function HomeContent() {
       cancelled = true;
     };
     // 관심사가 바뀌면 서버 추천도 바뀐다
-  }, [user, activeChildId, customSort, interestKey]);
+  }, [booksReady, userId, activeChildId, customSort, interestKey, customAttempt]);
 
   const customDisplayBooks = useMemo(() => {
     if (interestPicks.length === 0) return customBooks;
     const group = interestPicks.find((g) => g.interestId === activeInterestTab) ?? interestPicks[0];
-    return group.books.slice(0, 8);
+    return group.books.slice(0, HOME_ROW_SIZE);
   }, [interestPicks, activeInterestTab, customBooks]);
 
-  // 사서 추천(키즈 도서 검색). 인기순은 검색 순서, 최신순은 출간일 순
-  useEffect(() => {
-    let cancelled = false;
-    const fetchLibrarianPicks = async () => {
-      if (!user) {
-        setLibrarianBooks([]);
-        setLibrarianLoading(false);
-        return;
-      }
-      setLibrarianLoading(true);
-      try {
-        const books = await fetchKidsSearchBooks("사서추천", librarianSort);
-        if (!cancelled) setLibrarianBooks(books.slice(0, 8));
-      } catch (e) {
-        logFetchError("Librarian books error:", e);
-      } finally {
-        if (!cancelled) setLibrarianLoading(false);
-      }
-    };
-    fetchLibrarianPicks();
-    return () => {
-      cancelled = true;
-    };
-  }, [user, librarianSort]);
-
-  // 수상작(키즈 도서 검색)
-  useEffect(() => {
-    let cancelled = false;
-    const fetchAwardPicks = async () => {
-      if (!user) {
-        setAwardBooks([]);
-        setAwardLoading(false);
-        return;
-      }
-      setAwardLoading(true);
-      try {
-        const books = await fetchKidsSearchBooks("문학상", awardSort);
-        if (!cancelled) setAwardBooks(books.slice(0, 8));
-      } catch (e) {
-        logFetchError("Award books error:", e);
-      } finally {
-        if (!cancelled) setAwardLoading(false);
-      }
-    };
-    fetchAwardPicks();
-    return () => {
-      cancelled = true;
-    };
-  }, [user, awardSort]);
+  // 사서 추천·수상작(키즈 도서 검색). 인기순은 검색 순서, 최신순은 출간일 순
+  const librarian = useKidsSearchRow("사서추천", librarianSort, booksReady, userId);
+  const award = useKidsSearchRow("문학상", awardSort, booksReady, userId);
 
   const submitSearch = () => {
     if (!searchQuery.trim()) return;
@@ -321,9 +268,6 @@ export default function HomeContent() {
                   className="p-1 active:scale-95"
                 >
                   {isMobileSearchOpen ? <X size={20} color="#374151" /> : <Search size={20} color="#374151" />}
-                </Pressable>
-                <Pressable accessibilityRole="button" accessibilityLabel="알림" hitSlop={10} className="p-1 active:scale-95">
-                  <Bell size={20} color="#374151" />
                 </Pressable>
                 {user && activeChild ? (
                   <Pressable
@@ -530,7 +474,7 @@ export default function HomeContent() {
                 <SortPills value={customSort} onChange={setCustomSort} />
               )}
 
-              <HomeBookRow books={customDisplayBooks} loading={customLoading} source="home_custom" borderClassName="border-green-100/40" />
+              <HomeBookRow books={customDisplayBooks} loading={customLoading} failed={customFailed} onRetry={() => setCustomAttempt((n) => n + 1)} source="home_custom" borderClassName="border-green-100/40" />
             </View>
 
             {/* 2. 사서 추천 */}
@@ -542,7 +486,7 @@ export default function HomeContent() {
                 </Pressable>
               </View>
               <SortPills value={librarianSort} onChange={setLibrarianSort} />
-              <HomeBookRow books={librarianBooks} loading={librarianLoading} source="home_librarian" />
+              <HomeBookRow books={librarian.books} loading={librarian.loading} failed={librarian.failed} onRetry={librarian.retry} source="home_librarian" />
             </View>
 
             {/* 3. 수상작 */}
@@ -554,7 +498,7 @@ export default function HomeContent() {
                 </Pressable>
               </View>
               <SortPills value={awardSort} onChange={setAwardSort} />
-              <HomeBookRow books={awardBooks} loading={awardLoading} source="home_award" />
+              <HomeBookRow books={award.books} loading={award.loading} failed={award.failed} onRetry={award.retry} source="home_award" />
             </View>
             <Yes24Attribution className="pb-6" />
           </ScrollView>

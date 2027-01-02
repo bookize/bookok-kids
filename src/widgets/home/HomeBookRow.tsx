@@ -11,6 +11,9 @@ const CARD_SHADOW = { shadowColor: "#000", shadowOpacity: 0.02, shadowRadius: 12
 interface HomeBookRowProps {
   books: Book[];
   loading: boolean;
+  /** 불러오기에 실패했는지(빈 결과와 구분) */
+  failed: boolean;
+  onRetry: () => void;
   /** 분석 이벤트 source (home_custom / home_librarian / home_award) */
   source: string;
   /** 카드 테두리 className */
@@ -18,8 +21,21 @@ interface HomeBookRowProps {
 }
 
 /** 홈 가로 스크롤 도서 카드 줄(136px 카드, 로딩 시 4개 스켈레톤) */
-export default function HomeBookRow({ books, loading, source, borderClassName = "border-gray-100" }: HomeBookRowProps) {
+export default function HomeBookRow({ books, loading, failed, onRetry, source, borderClassName = "border-gray-100" }: HomeBookRowProps) {
   const router = useRouter();
+
+  if (!loading && books.length === 0) {
+    return (
+      <View className="mx-5 min-h-[120px] items-center justify-center gap-3 rounded-[24px] border border-gray-100 bg-white p-5">
+        <Text className="text-center text-xs font-bold text-gray-500">{failed ? "추천 도서를 불러오지 못했어요." : "지금은 보여드릴 추천 도서가 없어요."}</Text>
+        {failed ? (
+          <Pressable onPress={onRetry} accessibilityRole="button" className="min-h-11 justify-center rounded-full border border-gray-200 bg-white px-5 active:bg-gray-50">
+            <Text className="text-xs font-black text-cta">다시 시도</Text>
+          </Pressable>
+        ) : null}
+      </View>
+    );
+  }
 
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-4 py-1 px-5">

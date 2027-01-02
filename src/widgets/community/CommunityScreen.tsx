@@ -2,12 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ChevronLeft, Edit3, Heart, MessageSquare } from "lucide-react-native";
+import { ChevronLeft, Edit3, Heart, MessageSquare, Users } from "lucide-react-native";
 import { useAuth } from "@features/auth/AuthContext";
+import { useLoginModal } from "@features/auth/LoginModalContext";
 import { ApiError, apiErrorMessage } from "@shared/lib/api";
 import { listPosts, postImageUrl, type PostCategory, type PostSort } from "@shared/api/community";
 import { createConsent, hasConsent, KIDS_COMMUNITY_TERMS_VERSION, listConsents } from "@shared/api/me";
 import type { PostSummary } from "@shared/api/schema";
+import EmptyState from "@shared/ui/EmptyState";
 import Screen from "@shared/ui/Screen";
 import SkeletonLoader from "@shared/ui/SkeletonLoader";
 import AuthImage from "@shared/ui/AuthImage";
@@ -30,6 +32,7 @@ export default function CommunityScreen() {
   const toast = useToast();
   const insets = useSafeAreaInsets();
   const { user, isInitialized, loading: authLoading } = useAuth();
+  const { openLoginModal } = useLoginModal();
 
   const [activeSubMenu, setActiveSubMenu] = useState("전체 게시글");
   const [posts, setPosts] = useState<PostSummary[]>([]);
@@ -55,7 +58,14 @@ export default function CommunityScreen() {
     };
   }, [user, isInitialized, authLoading]);
 
+  // 목록 요청 순번. 가장 최근 요청의 응답만 반영한다(새로고침·카테고리 전환·더 보기가 겹칠 때)
+  const requestSeq = useRef(0);
+  const [requesting, setRequesting] = useState(false);
+
   const fetchPosts = async (filterCategory: string, pageNum: number, isInitial: boolean = false, cancelledCheck?: () => boolean, silent = false) => {
+    const seq = ++requestSeq.current;
+    const isStale = () => seq !== requestSeq.current || !!cancelledCheck?.();
+    setRequesting(true);
     if (isInitial && !silent) setLoading(true);
 
     try {
@@ -68,7 +78,7 @@ export default function CommunityScreen() {
       const tab = CATEGORY_TABS.find((t) => t.key === filterCategory) ?? CATEGORY_TABS[0];
       const res = await listPosts({ category: tab.category, sort: tab.sort, page: pageNum });
 
-      if (cancelledCheck && cancelledCheck()) return;
+      if (isStale()) return;
 
       if (isInitial) {
         setPosts(res.items);
@@ -79,14 +89,18 @@ export default function CommunityScreen() {
           return [...prev, ...res.items.filter((p) => !seen.has(p.id))];
         });
       }
+      setPage(pageNum);
       setHasMore(res.hasNext);
     } catch (err) {
-      if (!cancelledCheck || !cancelledCheck()) {
+      if (!isStale()) {
         if (!(err instanceof ApiError && err.status === 401)) console.warn("Error fetching posts:", err instanceof ApiError ? `${err.status} ${err.code}` : err);
         toast.error(apiErrorMessage(err, "게시글을 불러오는데 실패했습니다."));
       }
     } finally {
-      if (isInitial && !silent) setLoading(false);
+      if (seq === requestSeq.current) {
+        setRequesting(false);
+        setLoading(false);
+      }
     }
   };
 
@@ -115,6 +129,9 @@ export default function CommunityScreen() {
   // 탭으로 다시 돌아오면(글쓰기·차단 후 등) 웹처럼 첫 페이지를 다시 불러온다
   const subMenuRef = useRef(activeSubMenu);
   subMenuRef.current = activeSubMenu;
+  // 포커스 콜백은 처음 만든 것을 계속 쓰므로, 로그인 상태가 바뀐 뒤에도 최신 함수를 부르게 한다
+  const fetchPostsRef = useRef(fetchPosts);
+  fetchPostsRef.current = fetchPosts;
   const firstFocus = useRef(true);
   useFocusEffect(
     useCallback(() => {
@@ -123,19 +140,16 @@ export default function CommunityScreen() {
         return;
       }
       let cancelled = false;
-      setPage(1);
-      fetchPosts(subMenuRef.current, 1, true, () => cancelled, true);
+      fetchPostsRef.current(subMenuRef.current, 1, true, () => cancelled, true);
       return () => {
         cancelled = true;
       };
-      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []),
   );
 
   const handleLoadMore = () => {
-    const nextPage = page + 1;
-    setPage(nextPage);
-    fetchPosts(activeSubMenu, nextPage, false);
+    if (requesting) return;
+    fetchPosts(activeSubMenu, page + 1, false);
   };
 
   const openPost = (id: number) => router.push(`/community/post?id=${id}`);
@@ -158,7 +172,7 @@ export default function CommunityScreen() {
           <Text className="text-[17px] font-black tracking-tight text-gray-900">커뮤니티</Text>
         </View>
         <Pressable
-          onPress={() => router.push("/community/write")}
+          onPress={() => (user ? router.push("/community/write") : openLoginModal())}
           accessibilityRole="button"
           accessibilityLabel="글쓰기"
           className="h-11 w-11 items-center justify-center rounded-full active:bg-gray-100"
@@ -192,6 +206,16 @@ export default function CommunityScreen() {
     <Screen header={header} className="bg-[#F8F9FA]" contentClassName="p-4 pb-8">
       {loading ? (
         <SkeletonLoader count={4} type="list" />
+      ) : !user ? (
+        <View className="rounded-[28px] border border-gray-100 bg-white">
+          <EmptyState
+            icon={Users}
+            title="로그인하고 함께 이야기해요"
+            description="다른 부모님들의 독서·교육 고민과 이야기를 로그인 후 볼 수 있어요."
+            actionLabel="로그인하기"
+            onAction={openLoginModal}
+          />
+        </View>
       ) : (
         <View className="gap-4">
           {/* 공지 상단 고정 */}
@@ -285,13 +309,19 @@ export default function CommunityScreen() {
 
           {posts.length === 0 && (
             <View className="py-20">
-              <Text className="text-center text-sm font-extrabold text-gray-400">{user ? "게시글이 없습니다." : "로그인하면 커뮤니티 글을 볼 수 있어요."}</Text>
+              <Text className="text-center text-sm font-extrabold text-gray-400">게시글이 없습니다.</Text>
             </View>
           )}
 
           {hasMore && posts.length > 0 && (
             <View className="items-center pt-4">
-              <Pressable onPress={handleLoadMore} accessibilityRole="button" className="min-h-11 justify-center rounded-full border border-gray-200 bg-white px-5 py-2 active:bg-gray-50">
+              <Pressable
+                onPress={handleLoadMore}
+                disabled={requesting}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: requesting }}
+                className={`min-h-11 justify-center rounded-full border border-gray-200 bg-white px-5 py-2 active:bg-gray-50 ${requesting ? "opacity-50" : ""}`}
+              >
                 <Text className="text-xs font-black text-gray-500">더 보기 +</Text>
               </Pressable>
             </View>

@@ -6,7 +6,7 @@ import { ChevronLeft } from "lucide-react-native";
 import type { Book } from "@shared/types";
 import { ApiError, apiErrorMessage } from "@shared/lib/api";
 import { pickObservation, createReadBook, listReadBooks } from "@shared/api/children";
-import { addScrap, bookFromApi, createReview, getBookLibraries, getKidsBook, getPublicKidsBook, isScrapped as fetchIsScrapped, listReviews, removeScrap } from "@shared/api/books";
+import { addScrap, bookFromApi, createReview, getBookLibraries, isScrapped as fetchIsScrapped, listReviews, removeScrap } from "@shared/api/books";
 import type { ReviewListResponse } from "@shared/api/schema";
 import { haptic } from "@shared/lib/native";
 import { trackEvent } from "@shared/lib/analytics";
@@ -17,6 +17,7 @@ import { useAuth } from "@features/auth/AuthContext";
 import { useLoginModal } from "@features/auth/LoginModalContext";
 import ChildSelectionModal from "@features/children/ChildSelectionModal";
 import LibraryDetailModal from "@features/books/LibraryDetailModal";
+import { fetchBookDetail } from "@features/books/bookSources";
 import BookInfoHero from "@features/books/BookInfoHero";
 import LibraryHoldingsSection from "@features/books/LibraryHoldingsSection";
 import ReviewSection from "@features/books/ReviewSection";
@@ -100,8 +101,8 @@ export default function BookDetailContent() {
       setLoading(true);
       try {
         // 키즈 분류(어린이·유아·초등·청소년)가 아닌 책은 서버가 404 로 막는다.
-        // 로그인 전에는 공개 상세를 같은 분류 규칙으로 걸러 보여 준다
-        const detail = user ? await getKidsBook(bookId) : await getPublicKidsBook(bookId);
+        // 로그인 전이나 서버 장애 때는 공개 상세를 같은 분류 규칙으로 걸러 보여 준다
+        const detail = await fetchBookDetail(bookId, !!user);
         if (cancelled) return;
         if (!detail) {
           setBook(null);
